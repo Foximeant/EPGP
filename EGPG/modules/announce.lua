@@ -2,7 +2,6 @@ local mod = EPGP:NewModule("announce")
 local AC = LibStub("AceComm-3.0")
 
 local Debug = LibStub("LibDebug-1.0")
-local GP = LibStub("LibGearPoints-1.2")
 local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
 
 local SendChatMessage = _G.SendChatMessage
@@ -46,15 +45,6 @@ function mod:EPAward(event_name, name, reason, amount, mass)
   mod:Announce(L["%+d EP (%s) to %s"], amount, reason, name)
 end
 
-function mod:GPAward(event_name, name, reason, amount, mass)
-  if mass then return end
-  mod:Announce(L["%+d GP (%s) to %s"], amount, reason, name)
-end
-
-function mod:BankedItem(event_name, name, reason, amount, mass)
-  mod:Announce(L["%s to %s"], reason, name)
-end
-
 local function MakeCommaSeparated(t)
   local first = true
   local awarded = ""
@@ -83,7 +73,7 @@ function mod:MassEPAward(event_name, names, reason, amount,
 end
 
 function mod:Decay(event_name, decay_p)
-  mod:Announce(L["Decay of EP/GP by %d%%"], decay_p)
+  mod:Announce(L["Decay of EP by %d%%"], decay_p)
 end
 
 function mod:StartRecurringAward(event_name, reason, amount, mins)
@@ -101,22 +91,13 @@ function mod:StopRecurringAward(event_name)
 end
 
 function mod:EPGPReset(event_name)
-  mod:Announce(L["EP/GP are reset"])
-end
-
-function mod:GPReset(event_name)
-  mod:Announce(L["GP (not EP) is reset"])
-end
-
-function mod:GPRescale(event_name)
-  mod:Announce(L["GP is rescaled for the new tier"])
+  mod:Announce(L["EP has been reset"])
 end
 
 function mod:LootEpics(event_name, loot)
   for _, itemLink in ipairs(loot) do
     local _, _, itemRarity, ilvl = GetItemInfo(itemLink)
-    local cost = GP:GetValue(itemLink)
-    if itemRarity >= ITEM_QUALITY_EPIC and cost ~= nil then
+    if itemRarity and itemRarity >= ITEM_QUALITY_EPIC then
       mod:AnnounceTo("RAID", "%s (ilvl %d)", itemLink, ilvl or 1)
       AC:SendCommMessage("EPGPCORPSELOOT", tostring(itemLink), "RAID", nil, "ALERT")
     end
@@ -187,15 +168,11 @@ mod.optionsArgs = {
     values = {
       EPAward = L["A member is awarded EP"],
       MassEPAward = L["Guild or Raid are awarded EP"],
-      GPAward = L["A member is credited GP"],
-      BankedItem = L["An item was disenchanted or deposited into the guild bank"],
       Decay = L["EPGP decay"],
       StartRecurringAward = L["Recurring awards start"],
       StopRecurringAward = L["Recurring awards stop"],
       ResumeRecurringAward = L["Recurring awards resume"],
       EPGPReset = L["EPGP reset"],
-      GPReset = L["GP (not ep) reset"],
-      GPRescale = L["GP rescale for new tier"],
       LootEpics = L["Announce epic loot from corpses"],
       CoinLootGood = L["Announce when someone in your raid wins something good with bonus roll"],
       CoinLootBad = L["Announce when someone in your raid derps a bonus roll"],

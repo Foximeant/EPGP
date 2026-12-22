@@ -1,5 +1,4 @@
 local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
-local GP = LibStub("LibGearPoints-1.2")
 local Debug = LibStub("LibDebug-1.0")
 local DLG = LibStub("LibDialog-1.0")
 local LLN = LibStub("LibLootNotify-1.0")
@@ -14,7 +13,7 @@ function EPGP:SetupOptions()
       help = {
         order = 1,
         type = "description",
-        name = L["EPGP is an in game, relational loot distribution system"],
+        name = L["Effort Points (EP) tracking. GP and PR have been removed."],
       },
       hint = {
         order = 2,
@@ -34,23 +33,9 @@ function EPGP:SetupOptions()
       reset = {
         order = 1001,
         type = "execute",
-        name = L["Reset EPGP"],
-        desc = L["Resets EP and GP of all members of the guild. This will set all main toons' EP and GP to 0. Use with care!"],
+        name = L["Reset EP"],
+        desc = L["Resets EP of all members of the guild. This will set all main toons' EP to 0. Use with care!"],
         func = function() DLG:Spawn("EPGP_RESET_EPGP") end,
-      },
-      reset_gp = {
-        order = 1002,
-        type = "execute",
-        name = L["Reset only GP"],
-        desc = L["Resets GP (not EP!) of all members of the guild. This will set all main toons' GP to 0. Use with care!"],
-        func = function() DLG:Spawn("EPGP_RESET_GP") end,
-      },
-      rescale = {
-        order = 1003,
-        type = "execute",
-        name = L["Rescale GP"],
-        desc = L["Rescale GP of all members of the guild. This will reduce all main toons' GP by a tier worth of value. Use with care!"],
-        func = function() DLG:Spawn("EPGP_RESCALE_GP") end,
       },
     },
   }
@@ -123,23 +108,6 @@ function EPGP:ProcessCommand(str)
     if self:CanIncEPBy(reason, amount) then
       self:IncEPBy(member, reason, amount)
     end
-  elseif command == "gp" then
-    local member, itemlink, amount = self:GetArgs(str, 3, nextpos)
-    self:Print(member, itemlink, amount)
-    if amount then
-      amount = tonumber(amount)
-    else
-      local gp1, gp2 = GP:GetValue(itemlink)
-      self:Print(gp1, gp2)
-      -- Only automatically fill amount if we have a single GP value.
-      if gp1 and not gp2 then
-        amount = gp1
-      end
-    end
-
-    if self:CanIncGPBy(itemlink, amount) then
-      self:IncGPBy(member, itemlink, amount)
-    end
   elseif command == "decay" then
     if EPGP:CanDecayEPGP() then
       DLG:Spawn("EPGP_DECAY_EPGP", EPGP:GetDecayPercent())
@@ -163,8 +131,7 @@ function EPGP:ProcessCommand(str)
       "   debug - "..L["Open the debug window"],
       "   massep <reason> <amount> - "..L["Mass EP Award"],
       "   ep <name> <reason> <amount> - "..L["Award EP"],
-      "   gp <name> <itemlink> [<amount>] - "..L["Credit GP"],
-      "   decay - "..L["Decay of EP/GP by %d%%"]:format(EPGP:GetDecayPercent()),
+      "   decay - "..L["Decay of EP by %d%%"]:format(EPGP:GetDecayPercent()),
     }
     EPGP:Print(table.concat(help, "\n"))
   else

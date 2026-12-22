@@ -3,9 +3,6 @@
 --
 -- GetLogRecord(i): Returns the ith log record starting 0.
 --
--- ExportLog(): Returns a string with the data of the exported log for
--- import into the web application.
---
 -- UndoLastAction(): Removes the last entry from the log and undoes
 -- its action. The undone action is not logged.
 --
@@ -19,7 +16,6 @@ local mod = EPGP:NewModule("log", "AceComm-3.0", "AceEvent-3.0")
 
 local L = LibStub:GetLibrary("AceLocale-3.0"):GetLocale("EPGP")
 local GS = LibStub("LibGuildStorage-1.2")
-local JSON = LibStub("LibJSON-1.0")
 local deformat = LibStub("LibDeformat-3.0")
 
 local CallbackHandler = LibStub("CallbackHandler-1.0")
@@ -64,7 +60,8 @@ end
 function mod:LogSync(prefix, msg, distribution, sender)
   if prefix == "EPGP" and sender ~= UnitName("player") then
     local timestamp, kind, name, reason, amount = deformat(msg, LOG_FORMAT)
-    if timestamp then
+    -- Ignore old GP records from players who still run an older addon.
+    if timestamp and kind == "EP" then
       local entry = {tonumber(timestamp), kind, name, reason, tonumber(amount)}
       table.insert(mod.db.profile.log, entry)
       callbacks:Fire("LogChanged", #self.db.profile.log)
@@ -78,12 +75,6 @@ local function LogRecordToString(record)
   if kind == "EP" then
     return string.format(L["%s: %+d EP (%s) to %s"],
                          date("%Y-%m-%d %H:%M", timestamp), amount, reason, name)
-  elseif kind == "GP" then
-    return string.format(L["%s: %+d GP (%s) to %s"],
-                         date("%Y-%m-%d %H:%M", timestamp), amount, reason, name)
-  elseif kind == "BI" then
-    return string.format(L["%s: %s to %s"],
-                         date("%Y-%m-%d %H:%M", timestamp), reason, name)
   else
     assert(false, "Unknown record in the log")
   end
@@ -115,14 +106,8 @@ function mod:UndoLastAction()
 
   local timestamp, kind, name, reason, amount = unpack(record)
 
-  local ep, gp, main = EPGP:GetEPGP(name)
-
   if kind == "EP" then
     EPGP:IncEPBy(name, L["Undo"].." "..reason, -amount, false, true)
-  elseif kind == "GP" then
-    EPGP:IncGPBy(name, L["Undo"].." "..reason, -amount, false, true)
-  elseif kind == "BI" then
-    EPGP:BankItem(L["Undo"].." "..reason, true)
   else
     assert(false, "Unknown record in the log")
   end
@@ -145,12 +130,8 @@ function mod:RedoLastUndo()
   local record = table.remove(self.db.profile.redo)
   local timestamp, kind, name, reason, amount = unpack(record)
 
-  local ep, gp, main = EPGP:GetEPGP(name)
   if kind == "EP" then
     EPGP:IncEPBy(name, L["Redo"].." "..reason, amount, false, true)
-    table.insert(self.db.profile.log, record)
-  elseif kind == "GP" then
-    EPGP:IncGPBy(name, L["Redo"].." "..reason, amount, false, true)
     table.insert(self.db.profile.log, record)
   else
     assert(false, "Unknown record in the log")
@@ -207,113 +188,14 @@ function mod:TrimToOneMonth()
   callbacks:Fire("LogChanged", #self.db.profile.log)
 end
 
-function mod:Export()
-  local d = {}
-  d.region = GetCVar("portal")
-  d.guild = select(1, GetGuildInfo("player"))
-  d.realm = GetRealmName()
-  d.base_gp = EPGP:GetBaseGP()
-  d.min_ep = EPGP:GetMinEP()
-  d.decay_p = EPGP:GetDecayPercent()
-  d.extras_p = EPGP:GetExtrasPercent()
-  d.timestamp = GetTimestamp()
-
-  d.roster = EPGP:ExportRoster()
-
-  d.loot = {}
-  for i, record in ipairs(self.db.profile.log) do
-    local timestamp, kind, name, reason, amount = unpack(record)
-    if kind == "GP" or kind == "BI" then
-      local id = tonumber(reason:match("item:(%d+)"))
-      if id then
-        table.insert(d.loot, {timestamp, name, id, amount})
-      end
+local function KeepEPRecords(records)
+  local kept = {}
+  for _, record in ipairs(records) do
+    if type(record) == "table" and record[2] == "EP" then
+      table.insert(kept, record)
     end
   end
-
-  return JSON.Serialize(d):gsub("\124", "\124\124")
-end
-
-function mod:Import(jsonStr)
-  local success, d = pcall(JSON.Deserialize, jsonStr)
-  if not success then
-    EPGP:Print(L["The imported data is invalid"])
-    return
-  end
-
-  if d.region and d.region ~= GetCVar("portal") then
-    EPGP:Print(L["The imported data is invalid"])
-    return
-  end
-
-  if d.guild ~= select(1, GetGuildInfo("player")) or
-     d.realm ~= GetRealmName() then
-    EPGP:Print(L["The imported data is invalid"])
-    return
-  end
-
-  local types = {
-    timestamp = "number",
-    roster = "table",
-    decay_p = "number",
-    extras_p = "number",
-    min_ep = "number",
-    base_gp = "number",
-  }
-  for k,t in pairs(types) do
-    if type(d[k]) ~= t then
-      EPGP:Print(L["The imported data is invalid"])
-      return
-    end
-  end
-
-  for _, entry in pairs(d.roster) do
-    if type(entry) ~= "table" then
-      EPGP:Print(L["The imported data is invalid"])
-      return
-    else
-      local types = {
-        [1] = "string",
-        [2] = "number",
-        [3] = "number",
-      }
-      for k,t in pairs(types) do
-        if type(entry[k]) ~= t then
-          EPGP:Print(L["The imported data is invalid"])
-          return
-        end
-      end
-    end
-  end
-
-  EPGP:Print(L["Importing data snapshot taken at: %s"]:format(
-               date("%Y-%m-%d %H:%M", d.timestamp)))
-  EPGP:SetGlobalConfiguration(d.decay_p, d.extras_p, d.base_gp, d.min_ep, d.outsiders or 0)
-  EPGP:ImportRoster(d.roster, d.base_gp)
-
-  -- Trim the log if necessary.
-  local timestamp = d.timestamp
-  while true do
-    local records = #self.db.profile.log
-    if records == 0 then
-      break
-    end
-
-    if self.db.profile.log[records][1] > timestamp then
-      table.remove(self.db.profile.log)
-    else
-      break
-    end
-  end
-  -- Add the redos back to the log if necessary.
-  while #self.db.profile.redo ~= 0 do
-    local record = table.remove(self.db.profile.redo)
-    if record[1] < timestamp then
-      table.insert(self.db.profile.log, record)
-    end
-  end
-
-  callbacks:Fire("LogChanged", #self.db.profile.log)
+  return kept
 end
 
 mod.dbDefaults = {
@@ -330,8 +212,6 @@ end
 
 function mod:OnEnable()
   EPGP.RegisterCallback(mod, "EPAward", AppendToLog, "EP")
-  EPGP.RegisterCallback(mod, "GPAward", AppendToLog, "GP")
-  EPGP.RegisterCallback(mod, "BankedItem", AppendToLog, "BI")
   mod:RegisterComm("EPGP", "LogSync")
   self:RegisterEvent("PLAYER_ENTERING_WORLD")
 
@@ -344,6 +224,11 @@ function mod:OnEnable()
     self.db.profile.redo = EPGP.db.profile.redo
     EPGP.db.profile.redo = nil
   end
+
+  -- Old saved GP and bank-item records refer to removed actions; drop them
+  -- so the EP-only log stays valid.
+  self.db.profile.log = KeepEPRecords(self.db.profile.log)
+  self.db.profile.redo = KeepEPRecords(self.db.profile.redo)
 
   -- This is kept for historical reasons. See:
   -- http://code.google.com/p/epgp/issues/detail?id=350.

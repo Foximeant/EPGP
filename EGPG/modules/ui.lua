@@ -3,11 +3,8 @@
 local mod = EPGP:NewModule("ui")
 local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
 local GS = LibStub("LibGuildStorage-1.2")
-local GP = LibStub("LibGearPoints-1.2")
 local DLG = LibStub("LibDialog-1.0")
 local GUI = LibStub("AceGUI-3.0")
-
-local EPGPWEB = "http://www.epgpweb.com"
 
 local BUTTON_TEXT_PADDING = 20
 local BUTTON_HEIGHT = 22
@@ -103,95 +100,6 @@ local function CreateEPGPFrame()
   cb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -30, -8)
 
   f:SetScript("OnHide", ToggleOnlySideFrame)
-end
-
-local function CreateEPGPExportImportFrame()
-  local f = CreateFrame("Frame", "EPGPExportImportFrame", UIParent)
-  f:Hide()
-  f:SetPoint("CENTER")
-  f:SetFrameStrata("TOOLTIP")
-  f:SetHeight(350)
-  f:SetWidth(500)
-  f:SetBackdrop({
-                  bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-                  edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-                  tile = true, tileSize = 32, edgeSize = 32,
-                  insets = { left=11, right=12, top=12, bottom=11 },
-                })
-  f:SetBackdropColor(0, 0, 0, 1)
-  local help = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-  help:SetPoint("TOP", f, "TOP", 0, -20)
-  help:SetWidth(f:GetWidth() - 40)
-  f.help = help
-
-  local button1 = CreateFrame("Button", nil, f, "StaticPopupButtonTemplate")
-  button1:SetPoint("BOTTOM", f, "BOTTOM", 0, 15)
-  local button2 = CreateFrame("Button", nil, f, "StaticPopupButtonTemplate")
-  button2:SetPoint("BOTTOM", button1, "BOTTOM")
-  f.button1 = button1
-  f.button2 = button2
-
-  local s = CreateFrame("ScrollFrame", "EPGPExportScrollFrame",
-                        f, "UIPanelScrollFrameTemplate2")
-  s:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -10)
-  s:SetPoint("TOPRIGHT", help, "BOTTOMRIGHT", -20, 0)
-  s:SetPoint("BOTTOM", button1, "TOP", 0, 10)
-
-  local b = CreateFrame("EditBox", nil, s)
-  b:SetPoint("TOPLEFT")
-  b:SetWidth(425)
-  b:SetHeight(s:GetHeight())
-  b:SetMultiLine(true)
-  b:SetAutoFocus(false)
-  b:SetFontObject(GameFontHighlight)
-  b:SetScript("OnEscapePressed", function (self) self:ClearFocus() end)
-  s:SetScrollChild(b)
-  f.editbox = b
-
-  f:SetScript(
-    "OnShow",
-    function (self)
-      if self.export then
-        self.help:SetText(L["To export the current standings, copy the text below and post it to: %s"]:format(EPGPWEB))
-        self.button1:Show()
-        self.button1:SetText(CLOSE)
-        self.button1:SetPoint("CENTER", self, "CENTER")
-        self.button1:SetScript("OnClick",
-                               function (self) self:GetParent():Hide() end)
-        self.button2:Hide()
-        self.editbox:SetText(EPGP:GetModule("log"):Export())
-        self.editbox:HighlightText()
-        self.editbox:SetScript("OnTextChanged",
-                               function (self)
-                                 local text = EPGP:GetModule("log"):Export()
-                                 self:SetText(text)
-                               end)
-      else
-        self.help:SetText(L["To restore to an earlier version of the standings, copy and paste the text from: %s"]:format(EPGPWEB))
-        self.editbox:SetText(L["Paste import data here"])
-        self.button1:Show()
-        self.button1:SetText(ACCEPT)
-        self.button1:SetPoint("CENTER", self, "CENTER",
-                              -self.button1:GetWidth()/2 - 5, 0)
-        self.button1:SetScript("OnClick",
-                               function (self)
-                                 local text = self:GetParent().editbox:GetText()
-                                 EPGP:GetModule("log"):Import(text)
-                                 self:GetParent():Hide()
-                               end)
-        self.button2:Show()
-        self.button2:SetText(CANCEL)
-        self.button2:SetPoint("LEFT", self.button1, "RIGHT", 10, 0)
-        self.button2:SetScript("OnClick",
-                               function (self) self:GetParent():Hide() end)
-        self.editbox:SetScript("OnTextChanged", nil)
-      end
-    end)
-  f:SetScript(
-    "OnHide",
-    function (self)
-      self.editbox:SetText("")
-    end)
 end
 
 local function CreateTableHeader(parent)
@@ -384,38 +292,6 @@ local function CreateEPGPLogFrame()
   local cb = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   cb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -3)
 
-  local export = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  export:SetNormalFontObject("GameFontNormalSmall")
-  export:SetHighlightFontObject("GameFontHighlightSmall")
-  export:SetDisabledFontObject("GameFontDisableSmall")
-  export:SetHeight(BUTTON_HEIGHT)
-  export:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 17, 13)
-  export:SetText(L["Export"])
-  export:SetWidth(export:GetTextWidth() + BUTTON_TEXT_PADDING)
-  export:SetScript(
-    "OnClick",
-    function(self, button, down)
-      EPGPExportImportFrame.export = true
-      EPGPExportImportFrame:Hide()
-      EPGPExportImportFrame:Show()
-    end)
-
-  local import = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  import:SetNormalFontObject("GameFontNormalSmall")
-  import:SetHighlightFontObject("GameFontHighlightSmall")
-  import:SetDisabledFontObject("GameFontDisableSmall")
-  import:SetHeight(BUTTON_HEIGHT)
-  import:SetPoint("LEFT", export, "RIGHT")
-  import:SetText(L["Import"])
-  import:SetWidth(import:GetTextWidth() + BUTTON_TEXT_PADDING)
-  import:SetScript(
-    "OnClick",
-    function(self, button, down)
-      EPGPExportImportFrame.export = false
-      EPGPExportImportFrame:Hide()
-      EPGPExportImportFrame:Show()
-    end)
-
   local undo = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   undo:SetNormalFontObject("GameFontNormalSmall")
   undo:SetHighlightFontObject("GameFontHighlightSmall")
@@ -538,135 +414,6 @@ local function CreateEPGPLogFrame()
       FauxScrollFrame_OnVerticalScroll(scrollBar, value, recordHeight, LogChanged)
     end)
   EPGP:GetModule("log"):RegisterCallback("LogChanged", LogChanged)
-end
-
-local function EPGPSideFrameGPDropDown_SetList(dropDown)
-  local list = {}
-  for i=1,GP:GetNumRecentItems() do
-    tinsert(list, GP:GetRecentItemLink(i))
-  end
-  local empty = #list == 0
-  if empty then list[1] = EMPTY end
-  dropDown:SetList(list)
-  dropDown:SetItemDisabled(1, empty)
-  if empty then
-    dropDown:SetValue(nil)
-  else
-    local text = dropDown.text:GetText()
-    for i=1,#list do
-      if list[i] == text then
-        dropDown:SetValue(i)
-        break
-      end
-    end
-  end
-end
-
-local function AddGPControls(frame)
-  local reasonLabel =
-    frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  reasonLabel:SetText(L["GP Reason"])
-  reasonLabel:SetPoint("TOPLEFT")
-
-  local dropDown = GUI:Create("Dropdown")
-  dropDown:SetWidth(168)
-  dropDown.frame:SetParent(frame)
-  dropDown:SetPoint("TOP", reasonLabel, "BOTTOM")
-  dropDown:SetPoint("LEFT", frame, "LEFT", 15, 0)
-  dropDown.text:SetJustifyH("LEFT")
-  dropDown:SetCallback(
-    "OnValueChanged",
-    function(self, event, ...)
-      local parent = self.frame:GetParent()
-      local itemLink = self.text:GetText()
-      if itemLink and itemlink ~= "" then
-        local gp1, gp2 = GP:GetValue(itemLink)
-        if not gp1 then
-          parent.editBox:SetText("")
-        elseif not gp2 then
-          parent.editBox:SetText(tostring(gp1))
-        else
-          parent.editBox:SetText(L["%d or %d"]:format(gp1, gp2))
-        end
-        parent.editBox:SetFocus()
-        parent.editBox:HighlightText()
-      end
-    end)
-  dropDown.button:HookScript(
-    "OnMouseDown",
-    function(self)
-      if not self.obj.open then EPGPSideFrameGPDropDown_SetList(self.obj) end
-    end)
-  dropDown.button:HookScript(
-    "OnClick",
-    function(self)
-      if self.obj.open then self.obj.pullout:SetWidth(285) end
-    end)
-  dropDown:SetCallback(
-    "OnEnter",
-    function(self)
-      local itemLink = self.text:GetText()
-      if itemLink then
-        local anchor = self.open and self.pullout.frame or self.frame:GetParent()
-        GameTooltip:SetOwner(anchor, "ANCHOR_RIGHT", 5)
-        GameTooltip:SetHyperlink(itemLink)
-      end
-    end)
-  dropDown:SetCallback("OnLeave", function() GameTooltip:Hide() end)
-
-  local label =
-    frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  label:SetText(L["Value"])
-  label:SetPoint("LEFT", reasonLabel)
-  label:SetPoint("TOP", dropDown.frame, "BOTTOM", 0, -2)
-
-  local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  button:SetNormalFontObject("GameFontNormalSmall")
-  button:SetHighlightFontObject("GameFontHighlightSmall")
-  button:SetDisabledFontObject("GameFontDisableSmall")
-  button:SetHeight(BUTTON_HEIGHT)
-  button:SetText(L["Credit GP"])
-  button:SetWidth(button:GetTextWidth() + BUTTON_TEXT_PADDING)
-  button:SetPoint("RIGHT", dropDown.frame, "RIGHT", 0, 0)
-  button:SetPoint("TOP", label, "BOTTOM")
-
-  local editBox = CreateFrame("EditBox", "$parentGPControlEditBox",
-                              frame, "InputBoxTemplate")
-  editBox:SetFontObject("GameFontHighlightSmall")
-  editBox:SetHeight(24)
-  editBox:SetAutoFocus(false)
-  editBox:SetPoint("LEFT", frame, "LEFT", 25, 0)
-  editBox:SetPoint("RIGHT", button, "LEFT")
-  editBox:SetPoint("TOP", label, "BOTTOM")
-
-  button:SetScript(
-    "OnUpdate",
-    function(self)
-      if EPGP:CanIncGPBy(dropDown.text:GetText(), editBox:GetNumber()) then
-        self:Enable()
-      else
-        self:Disable()
-      end
-    end)
-
-  frame:SetHeight(
-    reasonLabel:GetHeight() +
-    dropDown.frame:GetHeight() +
-    label:GetHeight() +
-    button:GetHeight())
-
-  frame.reasonLabel = reasonLabel
-  frame.dropDown = dropDown
-  frame.label = label
-  frame.button = button
-  frame.editBox = editBox
-
-  frame.OnShow =
-    function(self)
-      self.editBox:SetText("")
-      self.dropDown:SetValue(nil)
-      self.dropDown.frame:Show()
-    end
 end
 
 local function EPGPSideFrameEPDropDown_SetList(dropDown)
@@ -923,7 +670,7 @@ local function CreateEPGPSideFrame(self)
 
   f:Hide()
   f:SetWidth(225)
-  f:SetHeight(255)
+  f:SetHeight(165)
   f:SetPoint("TOPLEFT", EPGPFrame, "TOPRIGHT", -33, -20)
 
   local h = f:CreateTexture(nil, "ARTWORK")
@@ -954,26 +701,12 @@ local function CreateEPGPSideFrame(self)
   local cb = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   cb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -3)
 
-  local gpFrame = CreateFrame("Frame", nil, f)
-  gpFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 15, -30)
-  gpFrame:SetPoint("TOPRIGHT", f, "TOPRIGHT", -15, -30)
-
   local epFrame = CreateFrame("Frame", nil, f)
-  epFrame:SetPoint("TOPLEFT", gpFrame, "BOTTOMLEFT", 0, -15)
-  epFrame:SetPoint("TOPRIGHT", gpFrame, "BOTTOMRIGHT", 0, -15)
+  epFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 15, -30)
+  epFrame:SetPoint("TOPRIGHT", f, "TOPRIGHT", -15, -30)
 
   f:SetScript("OnShow", function(self)
     self.title:SetText(self.name)
-    if not epFrame.button then
-      AddGPControls(gpFrame)
-      gpFrame.button:SetScript(
-        "OnClick",
-        function(self)
-          EPGP:IncGPBy(f.name,
-                       gpFrame.dropDown.text:GetText(),
-                       gpFrame.editBox:GetNumber())
-        end)
-    end
     if not epFrame.button then
       AddEPControls(epFrame)
       epFrame.button:SetScript(
@@ -987,7 +720,7 @@ local function CreateEPGPSideFrame(self)
           EPGP:IncEPBy(f.name, reason, amount)
         end)
     end
-    if gpFrame.OnShow then gpFrame:OnShow() end
+    self:SetHeight(epFrame:GetHeight() + 45)
     if epFrame.OnShow then epFrame:OnShow() end
   end)
 end
@@ -1212,15 +945,11 @@ local function CreateEPGPFrameStandings()
 
   function statusText:TextUpdate()
     self:SetFormattedText(
-      L["Decay=%s%% BaseGP=%s MinEP=%s Extras=%s%%"],
+      L["Decay=%s%% Extras=%s%%"],
       "|cFFFFFFFF"..EPGP:GetDecayPercent().."|r",
-      "|cFFFFFFFF"..EPGP:GetBaseGP().."|r",
-      "|cFFFFFFFF"..EPGP:GetMinEP().."|r",
       "|cFFFFFFFF"..EPGP:GetExtrasPercent().."|r")
   end
   EPGP.RegisterCallback(statusText, "DecayPercentChanged", "TextUpdate")
-  EPGP.RegisterCallback(statusText, "BaseGPChanged", "TextUpdate")
-  EPGP.RegisterCallback(statusText, "MinEPChanged", "TextUpdate")
   EPGP.RegisterCallback(statusText, "ExtrasPercentChanged", "TextUpdate")
 
   -- Make the mode text
@@ -1256,9 +985,9 @@ local function CreateEPGPFrameStandings()
 
   -- Populate the table
   CreateTable(tabl,
-              {"Name", "EP", "GP", "PR"},
-              {0, 64, 64, 64},
-              {"LEFT", "RIGHT", "RIGHT", "RIGHT"},
+              {"Name", "EP"},
+              {0, 64},
+              {"LEFT", "RIGHT"},
               27)  -- The scrollBarWidth
 
   -- Make the scrollbar
@@ -1322,10 +1051,6 @@ local function CreateEPGPFrameStandings()
     "OnClick", function(self) EPGP:StandingsSort("NAME") end)
   tabl.headers[2]:SetScript(
     "OnClick", function(self) EPGP:StandingsSort("EP") end)
-  tabl.headers[3]:SetScript(
-    "OnClick", function(self) EPGP:StandingsSort("GP") end)
-  tabl.headers[4]:SetScript(
-    "OnClick", function(self) EPGP:StandingsSort("PR") end)
 
   -- Install the update function on rowFrame.
   local function UpdateStandings()
@@ -1335,7 +1060,6 @@ local function CreateEPGPFrameStandings()
     local offset = FauxScrollFrame_GetOffset(EPGPScrollFrame)
     local numMembers = EPGP:GetNumMembers()
     local numDisplayedMembers = math.min(#rowFrame.rows, numMembers - offset)
-    local minEP = EPGP:GetMinEP()
     for i=1,#rowFrame.rows do
       local row = rowFrame.rows[i]
       local j = i + offset
@@ -1344,18 +1068,8 @@ local function CreateEPGPFrameStandings()
         row.cells[1]:SetText(row.name)
         local c = RAID_CLASS_COLORS[EPGP:GetClass(row.name)]
         row.cells[1]:SetTextColor(c.r, c.g, c.b)
-        local ep, gp = EPGP:GetEPGP(row.name)
+        local ep = EPGP:GetEPGP(row.name)
         row.cells[2]:SetText(ep)
-        row.cells[3]:SetText(gp)
-        local pr = 0
-        if gp then
-          pr = ep / gp
-        end
-        if pr > 9999 then
-          row.cells[4]:SetText(math.floor(pr))
-        else
-          row.cells[4]:SetFormattedText("%.4g", pr)
-        end
         row.check:Hide()
         if UnitInRaid("player") and EPGP:StandingsShowEveryone() then
           if EPGP:IsMemberInAwardList(row.name) then
@@ -1366,7 +1080,6 @@ local function CreateEPGPFrameStandings()
             row.check:Show()
           end
         end
-        row:SetAlpha(ep < minEP and 0.6 or 1)
         row:Show()
       else
         row:Hide()
@@ -1409,7 +1122,6 @@ function mod:OnEnable()
   if not EPGPFrame then
     CreateEPGPFrame()
     CreateEPGPFrameStandings()
-    CreateEPGPExportImportFrame()
   end
 
   HideUIPanel(EPGPFrame)

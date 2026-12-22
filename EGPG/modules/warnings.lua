@@ -23,7 +23,7 @@ DLG:Register("EPGP_OFFICER_NOTE_WARNING", {
 })
 
 DLG:Register("EPGP_MULTIPLE_MASTERS_WARNING", {
-  text = L["Make sure you are the only person changing EP and GP. If you have multiple people changing EP and GP at the same time, for example one awarding EP and another crediting GP, you *are* going to have data loss."],
+  text = L["Make sure you are the only person changing EP. If you have multiple people changing EP at the same time, you *are* going to have data loss."],
   icon = [[Interface\DialogFrame\UI-Dialog-Icon-AlertNew]],
   buttons = {
     {
@@ -59,7 +59,6 @@ function mod:OnEnable()
   local events_for_multiple_masters_warning = {
     "StartRecurringAward",
     "EPAward",
-    "GPAward",
   }
 
   -- We want to show this warning just once.

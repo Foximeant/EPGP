@@ -1,10 +1,11 @@
--- This is the core addon. It implements all functions dealing with
--- administering and configuring EPGP. It implements the following
--- functions:
+-- This is the core addon. It administers EP (Effort Points) only:
+-- the GP (Gear Points) and PR (EP/GP priority) systems have been
+-- removed. EP is stored in guild officer notes: a main's note is its
+-- EP number, and an alt's note is the name of its main.
 --
 -- StandingsSort(order): Sorts the standings list using the specified
--- sort order. Valid values are: NAME, EP, GP, PR. If order is nil it
--- returns the current value.
+-- sort order. Valid values are: NAME, EP. If order is nil it returns
+-- the current value.
 --
 -- StandingsShowEveryone(val): Sets listing everyone or not in the
 -- standings when in raid. If val is nil it returns the current
@@ -44,21 +45,15 @@
 -- IsAnyMemberInExtrasList(name): Returns true if there is any member
 -- in the award list as an extra.
 --
--- ResetEPGP(): Resets all EP and GP to 0.
+-- ResetEPGP(): Resets all EP to 0.
 --
--- DecayEPGP(): Decays all EP and GP by the configured decay percent
+-- DecayEPGP(): Decays all EP by the configured decay percent
 -- (GetDecayPercent()).
 --
 -- CanIncEPBy(reason, amount): Return true reason and amount are
 -- reasonable values for IncEPBy and the caller can change EPGP.
 --
 -- IncEPBy(name, reason, amount): Increases the EP of member <name> by
--- <amount>. Returns the member's main character name.
---
--- CanIncGPBy(reason, amount): Return true if reason and amount are
--- reasonable values for IncGPBy and the caller can change EPGP.
---
--- IncGPBy(name, reason, amount): Increases the GP of member <name> by
 -- <amount>. Returns the member's main character name.
 --
 -- IncMassEPBy(reason, amount): Increases the EP of all members
@@ -72,16 +67,13 @@
 --
 -- GetDecayPercent(): Returns the decay percent configured in guild info.
 --
--- CanDecayEPGP(): Returns true if the caller can decay EPGP.
+-- CanDecayEPGP(): Returns true if the caller can decay EP.
+-- GetExtrasPercent(): Returns the standby EP percent.
 --
--- GetBaseGP(): Returns the base GP configured in guild info.
---
--- GetMinEP(): Returns the min EP configured in guild info.
---
--- GetEPGP(name): Returns <ep, gp, main> for <name>. <main> will be
--- nil if this is the main toon, otherwise it will be the name of the
--- main toon since this is an alt. If <name> is an invalid name it
--- returns nil.
+-- GetEPGP(name): Returns <ep, nil, main> for <name>. The second value
+-- is kept for API compatibility (EPBA reads this tuple but does not use
+-- GP). <main> is nil for a main toon, otherwise the name of the main.
+-- If <name> is unknown it returns nil.
 --
 -- GetClass(name): Returns the class of member <name>. It returns nil
 -- if the class is unknown.
@@ -103,13 +95,6 @@
 --             extras_names, extras_reason, extras_amount): Fired
 -- when a mass EP award is made.
 --
--- GPAward(name, reason, amount, mass): Fired when a GP award is
--- made. mass is set to true if this is a mass award or decay.
---
--- BankedItem(name, reason, amount, mass): Fired when an item is
--- disenchanted or deposited directly to the Guild Bank. Name is
--- always the content of GUILD_BANK, amount is 0 and mass always nil.
---
 -- StartRecurringAward(reason, amount, mins): Fired when recurring
 -- awards are started.
 --
@@ -119,19 +104,12 @@
 -- periodically between awards with the remaining seconds to award in
 -- seconds.
 --
--- EPGPReset(): Fired when EPGP are reset.
+-- EPGPReset(): Fired when EP is reset.
 --
 -- Decay(percent): Fired when a decay happens.
 --
--- DecayPercentChanged(v): Fired when decay percent changes. v is the
--- new value.
---
--- BaseGPChanged(v): Fired when base gp changes. v is the new value.
---
--- MinEPChanged(v): Fired when min ep changes. v is the new value.
---
--- ExtrasPercentChanged(v): Fired when extras percent changes.  v is
--- the new value.
+-- DecayPercentChanged(v), ExtrasPercentChanged(v), OutsidersChanged():
+-- Fired when the corresponding guild-info setting changes.
 --
 
 local Debug = LibStub("LibDebug-1.0")
@@ -166,7 +144,6 @@ if not version or #version == 0 then
   version = "(development)"
 end
 EPGP.version = version
-EPGP.current_tier = math.floor(select(4, GetBuildInfo()) / 100)
 
 local CallbackHandler = LibStub("CallbackHandler-1.0")
 if not EPGP.callbacks then
@@ -175,7 +152,6 @@ end
 local callbacks = EPGP.callbacks
 
 local ep_data = {}
-local gp_data = {}
 local main_data = {}
 local alt_data = {}
 local ignored = {}
@@ -188,42 +164,39 @@ function EPGP:UnitInRaid(name)
   return UnitInRaid(name)
 end
 
+-- Officer notes store EP only. The old "EP,GP" format is still read so
+-- existing guild notes keep working; the GP half is ignored and the note
+-- is rewritten in the new format on the next EP change.
 function EPGP:DecodeNote(note)
   if note then
     if note == "" then
-      return 0, 0
+      return 0
     else
-      local ep, gp = string.match(note, "^(%d+),(%d+)$")
+      local ep = string.match(note, "^(%d+)$") or
+                 string.match(note, "^(%d+),%d+$")
       if ep then
-        return tonumber(ep), tonumber(gp)
+        return tonumber(ep)
       end
     end
   end
 end
 
-local function EncodeNote(ep, gp)
-  return string.format("%d,%d",
-                       math.max(ep, 0),
-                       math.max(gp - EPGP.db.profile.base_gp, 0))
+local function EncodeNote(ep)
+  return string.format("%d", math.max(ep, 0))
 end
 
-local function AddEPGP(name, ep, gp)
+local function AddEPGP(name, ep)
   local total_ep = ep_data[name]
-  local total_gp = gp_data[name]
-  assert(total_ep ~= nil and total_gp ~=nil,
+  assert(total_ep ~= nil,
          string.format("%s is not a main!", tostring(name)))
 
-  -- Compute the actual amounts we can add/subtract.
+  -- Compute the actual amount we can add/subtract.
   if (total_ep + ep) < 0 then
     ep = -total_ep
   end
-  if (total_gp + gp) < 0 then
-    gp = -total_gp
-  end
 
-  GS:SetNote(name, EncodeNote(total_ep + ep,
-                              total_gp + gp + EPGP.db.profile.base_gp))
-  return ep, gp
+  GS:SetNote(name, EncodeNote(total_ep + ep))
+  return ep
 end
 
 -- A wrapper function to handle sort logic for selected
@@ -251,29 +224,10 @@ local comparators = {
            return a < b
          end,
   EP = function(a, b)
-         local a_ep, a_gp = EPGP:GetEPGP(a)
-         local b_ep, b_gp = EPGP:GetEPGP(b)
+         local a_ep = EPGP:GetEPGP(a)
+         local b_ep = EPGP:GetEPGP(b)
 
          return a_ep > b_ep
-       end,
-  GP = function(a, b)
-         local a_ep, a_gp = EPGP:GetEPGP(a)
-         local b_ep, b_gp = EPGP:GetEPGP(b)
-
-         return a_gp > b_gp
-       end,
-  PR = function(a, b)
-         local a_ep, a_gp = EPGP:GetEPGP(a)
-         local b_ep, b_gp = EPGP:GetEPGP(b)
-
-         local a_qualifies = a_ep >= EPGP.db.profile.min_ep
-         local b_qualifies = b_ep >= EPGP.db.profile.min_ep
-
-         if a_qualifies == b_qualifies then
-           return a_ep/a_gp > b_ep/b_gp
-         else
-           return a_qualifies
-         end
        end,
 }
 for k,f in pairs(comparators) do
@@ -315,7 +269,12 @@ local function RefreshStandings(order, showEveryone)
     end
   end
 
-  -- Sort
+  -- Sort. Old saved profiles may still have sort_order "GP" or "PR";
+  -- those modes no longer exist, so fall back to EP.
+  if not comparators[order] then
+    order = "EP"
+    EPGP.db.profile.sort_order = order
+  end
   table.sort(standings, comparators[order])
 end
 
@@ -336,7 +295,6 @@ local function DeleteState(name)
   end
   -- Delete any existing cached values
   ep_data[name] = nil
-  gp_data[name] = nil
 end
 
 local function HandleDeletedGuildNote(callback, name)
@@ -349,10 +307,9 @@ local function ParseGuildNote(callback, name, note)
   -- Delete current state about this toon.
   DeleteState(name)
 
-  local ep, gp = EPGP:DecodeNote(note)
+  local ep = EPGP:DecodeNote(note)
   if ep then
     ep_data[name] = ep
-    gp_data[name] = gp
   else
     local main_ep = EPGP:DecodeNote(GS:GetNote(note))
     if not main_ep then
@@ -366,7 +323,6 @@ local function ParseGuildNote(callback, name, note)
       end
       table.insert(alt_data[note], name)
       ep_data[name] = nil
-      gp_data[name] = nil
     end
   end
   DestroyStandings()
@@ -380,41 +336,6 @@ function EPGP:IsRLorML()
     if loot_method ~= "master" and IsInRaid() and UnitIsGroupLeader("player") then return true end
   end
   return false
-end
-
-function EPGP:ExportRoster()
-  local base_gp = self.db.profile.base_gp
-  local t = {}
-  for name,_ in pairs(ep_data) do
-    local ep, gp, main = self:GetEPGP(name)
-    if ep ~= 0 or gp ~= base_gp then
-      table.insert(t, {name, ep, gp})
-    end
-  end
-  return t
-end
-
-function EPGP:ImportRoster(t, new_base_gp)
-  -- This ugly hack is because EncodeNote reads base_gp to encode the
-  -- GP properly. So we reset it to what we get passed, and then we
-  -- restore it so that the BaseGPChanged event is fired properly when
-  -- we parse the guild info text after this function returns.
-  local old_base_gp = self.db.profile.base_gp
-  self.db.profile.base_gp = new_base_gp
-
-  local notes = {}
-  for _, entry in pairs(t) do
-    local name, ep, gp = unpack(entry)
-    notes[name] = EncodeNote(ep, gp)
-  end
-
-  local zero_note = EncodeNote(0, 0)
-  for name,_ in pairs(ep_data) do
-    local note = notes[name] or zero_note
-    GS:SetNote(name, note)
-  end
-
-  self.db.profile.base_gp = old_base_gp
 end
 
 function EPGP:StandingsSort(order)
@@ -537,55 +458,16 @@ end
 function EPGP:ResetEPGP()
   assert(EPGP:CanResetEPGP())
 
-  local zero_note = EncodeNote(0, 0)
+  local zero_note = EncodeNote(0)
   for name,_ in pairs(ep_data) do
     GS:SetNote(name, zero_note)
-    local ep, gp, main = self:GetEPGP(name)
+    local ep, _, main = self:GetEPGP(name)
     assert(main == nil, "Corrupt alt data!")
     if ep > 0 then
       callbacks:Fire("EPAward", name, "Reset", -ep, true)
     end
-    if gp > 0 then
-      callbacks:Fire("GPAward", name, "Reset", -gp, true)
-    end
   end
   callbacks:Fire("EPGPReset")
-end
-
-function EPGP:ResetGP()
-  assert(EPGP:CanResetEPGP())
-
-  for i = 1, EPGP:GetNumMembers() do 
-    m = EPGP:GetMember(i)
-    local ep, gp, main = EPGP:GetEPGP(m)
-    actual_gp = gp - EPGP:GetBaseGP()
-    if main == nil and actual_gp > 0 then
-      local delta = -actual_gp
-      EPGP:IncGPBy(m, "GP Reset", delta, true, false)
-      if delta > 0 then
-	callbacks:Fire("GPAward", name, "GP Reset", delta, true)
-      end
-    end
-  end
-  callbacks:Fire("GPReset")
-end
-
-function EPGP:RescaleGP()
-  assert(EPGP:CanResetEPGP())
-
-  for i = 1, EPGP:GetNumMembers() do 
-    m = EPGP:GetMember(i)
-    local ep, gp, main = EPGP:GetEPGP(m)
-    actual_gp = gp - EPGP:GetBaseGP()
-    if main == nil and actual_gp > 0 then
-      local delta = -(actual_gp - actual_gp / 2 ^ (26/26))
-      EPGP:IncGPBy(m, "GP Rescale", delta, true, false)
-      if delta > 0 then
-	callbacks:Fire("GPAward", name, "GP Decay", delta, true)
-      end
-    end
-  end
-  callbacks:Fire("GPRescale")
 end
 
 function EPGP:CanDecayEPGP()
@@ -601,16 +483,12 @@ function EPGP:DecayEPGP()
   local decay = self.db.profile.decay_p  * 0.01
   local reason = string.format("Decay %d%%", self.db.profile.decay_p)
   for name,_ in pairs(ep_data) do
-    local ep, gp, main = self:GetEPGP(name)
+    local ep, _, main = self:GetEPGP(name)
     assert(main == nil, "Corrupt alt data!")
     local decay_ep = math.ceil(ep * decay)
-    local decay_gp = math.ceil(gp * decay)
-    decay_ep, decay_gp = AddEPGP(name, -decay_ep, -decay_gp)
+    decay_ep = AddEPGP(name, -decay_ep)
     if decay_ep ~= 0 then
       callbacks:Fire("EPAward", name, reason, decay_ep, true)
-    end
-    if decay_gp ~= 0 then
-      callbacks:Fire("GPAward", name, reason, decay_gp, true)
     end
   end
   callbacks:Fire("Decay", self.db.profile.decay_p)
@@ -622,7 +500,7 @@ function EPGP:GetEPGP(name)
     name = main
   end
   if ep_data[name] then
-    return ep_data[name], gp_data[name] + self.db.profile.base_gp, main
+    return ep_data[name], nil, main
   end
 end
 
@@ -652,57 +530,17 @@ function EPGP:IncEPBy(name, reason, amount, mass, undo)
   assert(EPGP:CanIncEPBy(reason, amount) or mass or undo)
   assert(type(name) == "string")
 
-  local ep, gp, main = self:GetEPGP(name)
+  local ep, _, main = self:GetEPGP(name)
   if not ep then
     self:Print(L["Ignoring EP change for unknown member %s"]:format(name))
     return
   end
-  amount = AddEPGP(main or name, amount, 0)
+  amount = AddEPGP(main or name, amount)
   if amount then
     callbacks:Fire("EPAward", name, reason, amount, mass, undo)
   end
   self.db.profile.last_awards[reason] = amount
   return main or name
-end
-
-function EPGP:CanIncGPBy(reason, amount)
-  if not CanEditOfficerNote() or not GS:IsCurrentState() then
-    return false
-  end
-  if type(reason) ~= "string" or type(amount) ~= "number" or #reason == 0 then
-    return false
-  end
-  if amount ~= math.floor(amount + 0.5) then
-    return false
-  end
-  if amount < -99999 or amount > 99999 or amount == 0 then
-    return false
-  end
-  return true
-end
-
-function EPGP:IncGPBy(name, reason, amount, mass, undo)
-  -- When we do mass GP or decay we know what we are doing even though
-  -- CanIncGPBy returns false
-  assert(EPGP:CanIncGPBy(reason, amount) or mass or undo)
-  assert(type(name) == "string")
-
-  local ep, gp, main = self:GetEPGP(name)
-  if not ep then
-    self:Print(L["Ignoring GP change for unknown member %s"]:format(name))
-    return
-  end
-  local _
-  _, amount = AddEPGP(main or name, 0, amount)
-  if amount then
-    callbacks:Fire("GPAward", name, reason, amount, mass, undo)
-  end
-
-  return main or name
-end
-
-function EPGP:BankItem(reason, undo)
-  callbacks:Fire("BankedItem", GUILD_BANK, reason, 0, false, undo)
 end
 
 function EPGP:GetDecayPercent()
@@ -711,36 +549,6 @@ end
 
 function EPGP:GetExtrasPercent()
   return self.db.profile.extras_p
-end
-
-function EPGP:GetBaseGP()
-  return self.db.profile.base_gp
-end
-
-function EPGP:GetMinEP()
-  return self.db.profile.min_ep
-end
-
-function EPGP:SetGlobalConfiguration(decay_p, extras_p, base_gp, min_ep, outsiders)
-  local guild_info = GS:GetGuildInfo()
-  epgp_stanza = string.format(
-    "-EPGP-\n@DECAY_P:%d\n@EXTRAS_P:%s\n@MIN_EP:%d\n@BASE_GP:%d\n@OUTSIDERS:%d\n-EPGP-",
-    decay_p or DEFAULT_DECAY_P,
-    extras_p or DEFAULT_EXTRAS_P,
-    min_ep or DEFAULT_MIN_EP,
-    base_gp or DEFAULT_BASE_GP,
-    outsiders or DEFAULT_OUTSIDERS)
-
-  -- If we have a global configuration stanza we need to replace it
-  Debug("epgp_stanza:\n%s", epgp_stanza)
-  if guild_info:match("%-EPGP%-.*%-EPGP%-") then
-    guild_info = guild_info:gsub("%-EPGP%-.*%-EPGP%-", epgp_stanza)
-  else
-    guild_info = epgp_stanza.."\n"..guild_info
-  end
-  Debug("guild_info:\n%s", guild_info)
-  SetGuildInfoText(guild_info)
-  GuildRoster()
 end
 
 function EPGP:GetMain(name)
@@ -760,9 +568,9 @@ function EPGP:IncMassEPBy(reason, amount)
       -- so we can't use it to validate that this actually is a character who
       -- can recieve EP.
       --
-      -- EPGP:GetEPGP() returns nil for ep and gp, if it can't find a
-      -- valid member based on the name however.
-      local ep, gp, main = EPGP:GetEPGP(name)
+      -- EPGP:GetEPGP() returns nil for ep if it can't find a valid
+      -- member based on the name however.
+      local ep, _, main = EPGP:GetEPGP(name)
       local main = main or name
       if ep and not awarded[main] and not extras_awarded[main] then
         if EPGP:IsMemberInExtrasList(name) then
@@ -802,12 +610,10 @@ function EPGP:OnInitialize()
     profile = {
       last_awards = {},
       show_everyone = false,
-      sort_order = "PR",
+      sort_order = "EP",
       recurring_ep_period_mins = 15,
       decay_p = 0,
       extras_p = 100,
-      min_ep = 0,
-      base_gp = 1,
       bonus_loot_log = {},
     }
   }
@@ -833,17 +639,6 @@ function EPGP:OnInitialize()
   if self.db.global.last_version ~= EPGP.version then
     self.db.global.last_version = EPGP.version
     DLG:Spawn("EPGP_NEW_VERSION")
-  end
-end
-
-function EPGP:PLAYER_ENTERING_WORLD()
-  -- We use this event because, apparently, CanEditOfficerNote can
-  -- return nil in 4.3 if you aren't fully logged in yet (!)
-  if self.db.global.last_tier ~= EPGP.current_tier then
-    self.db.global.last_tier = EPGP.current_tier
-    if CanEditOfficerNote() then
-      DLG:Spawn("EPGP_NEW_TIER")
-    end
   end
 end
 
@@ -943,10 +738,7 @@ function EPGP:OnEnable()
   GS.RegisterCallback(self, "GuildNoteChanged", ParseGuildNote)
   GS.RegisterCallback(self, "GuildNoteDeleted", HandleDeletedGuildNote)
 
-  EPGP.RegisterCallback(self, "BaseGPChanged", DestroyStandings)
   EPGP.RegisterCallback(self, "OutsidersChanged", OutsidersChanged)
-
-  self:RegisterEvent("PLAYER_ENTERING_WORLD")
 
   UpdateFrame = UpdateFrame or CreateFrame("Frame")
   UpdateFrame:SetScript("OnUpdate", nil)
