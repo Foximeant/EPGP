@@ -4,6 +4,7 @@
 ## Author: Alkis Evlogimenos(адаптация под Sirus Demissa x5)
 ## Version: 5.9.22
 ## SavedVariables: EPGP_DB
+## X-Sirus-Update: https://github.com/Foximeant/EPGP/tree/main/EGPG
 ## X-Category: Guild
 ## X-Website: http://code.google.com/p/epgp/
 
