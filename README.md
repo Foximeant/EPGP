@@ -1,6 +1,6 @@
 # EPGP (EP-only)
 
-Внутренний аддон Ruining System. Версия 6.0.0 адаптирована под EPBossAuction: из EPGP удалены системы GP (Gear Points) и PR, остался только учёт EP (Effort Points).
+Внутренний аддон Ruining System. Версия 6.1.0 адаптирована под EPBossAuction: из EPGP удалены системы GP (Gear Points) и PR, остался только учёт EP (Effort Points).
 
 ## Установка
 
@@ -15,3 +15,7 @@
 ## Интеграция с EPBossAuction
 
 API для EPBA сохранён: `GetEPGP` возвращает `EP, nil, main`, работают `IncEPBy`, `IncMassEPBy`, `CanIncEPBy` и `GetNumMembersInAwardList`. Роль GP EPBA не использовала.
+
+## Свои причины для EP
+
+Откройте `/epgp config` → EPGP → «Свои причины для EP» и впишите причины по одной на строку. Они появятся в выпадающем списке причин вместе со стандартными (в том числе для массового начисления и списания отрицательным значением). Список хранится локально в профиле гильдии для этого персонажа.

@@ -609,6 +609,7 @@ function EPGP:OnInitialize()
   local defaults = {
     profile = {
       last_awards = {},
+      ep_reasons = {},
       show_everyone = false,
       sort_order = "EP",
       recurring_ep_period_mins = 15,

@@ -3,6 +3,18 @@ local Debug = LibStub("LibDebug-1.0")
 local DLG = LibStub("LibDialog-1.0")
 local LLN = LibStub("LibLootNotify-1.0")
 
+local function ParseCustomReasons(text)
+  local reasons, seen = {}, {}
+  for line in tostring(text or ""):gmatch("[^\r\n]+") do
+    local reason = line:gsub("^%s+", ""):gsub("%s+$", "")
+    if #reason > 0 and not seen[reason] then
+      seen[reason] = true
+      reasons[#reasons + 1] = reason
+    end
+  end
+  return reasons
+end
+
 function EPGP:SetupOptions()
   local options = {
     name = "EPGP",
@@ -19,6 +31,16 @@ function EPGP:SetupOptions()
         order = 2,
         type = "description",
         name = L["Hint: You can open these options by typing /epgp config"],
+      },
+      ep_reasons = {
+        order = 3,
+        type = "input",
+        multiline = 8,
+        width = "full",
+        name = L["Custom EP reasons"],
+        desc = L["One reason per line. They appear in the EP reason dropdown for awards and deductions; stored locally for this character."],
+        get = function() return table.concat(EPGP.db.profile.ep_reasons or {}, "\n") end,
+        set = function(_, value) EPGP.db.profile.ep_reasons = ParseCustomReasons(value) end,
       },
       list_errors = {
         order = 1000,

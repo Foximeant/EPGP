@@ -426,6 +426,12 @@ local function EPGPSideFrameEPDropDown_SetList(dropDown)
       tinsert(list, dungeons[i])
     end
   end
+  for _, reason in ipairs(EPGP.db.profile.ep_reasons or {}) do
+    if type(reason) == "string" and #reason > 0 and reason ~= OTHER and not seen[reason] then
+      seen[reason] = true
+      tinsert(list, reason)
+    end
+  end
   tinsert(list, OTHER)
   dropDown:SetList(list)
   local text = dropDown.text:GetText()

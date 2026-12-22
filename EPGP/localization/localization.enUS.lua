@@ -78,3 +78,5 @@ L["Decay=%s%% Extras=%s%%"] = true
 L["Make sure you are the only person changing EP. If you have multiple people changing EP at the same time, you *are* going to have data loss."] = true
 L["EP-only version: GP and PR systems have been removed."] = true
 L["Effort Points (EP) tracking. GP and PR have been removed."] = true
+L["Custom EP reasons"] = true
+L["One reason per line. They appear in the EP reason dropdown for awards and deductions; stored locally for this character."] = true
