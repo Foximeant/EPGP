@@ -102,3 +102,7 @@ L["EP change"] = true
 L["Awarded: %s | Charged: %s | Net: %s | Records: %d"] = true
 L["Undo this EP change?"] = true
 L["A reversing entry will be added to the journal."] = true
+L["Demo mode"] = true
+L["Demo mode is already active. Use /reload to exit."] = true
+L["Demo mode is available only outside a guild."] = true
+L["Demo mode enabled: %d members and %d journal records. Nothing is saved; use /reload to exit."] = true

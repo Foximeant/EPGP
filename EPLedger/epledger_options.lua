@@ -147,6 +147,9 @@ function EPLedger:ProcessCommand(str)
   elseif command == "fakecoin" then
     local item = self:GetArgs(str, 1, nextpos)
     EPLedger:FakeCoinEvent(item)
+  elseif command == "demo" then
+    local demo = self:GetModule("demo")
+    if demo then demo:Start() end
   elseif command == "help" then
     local help = {
       self.version,
@@ -155,6 +158,7 @@ function EPLedger:ProcessCommand(str)
       "   massep <reason> <amount> - "..L["Mass EP Award"],
       "   ep <name> <reason> <amount> - "..L["Award EP"],
       "   decay - "..L["Decay of EP by %d%%"]:format(EPLedger:GetDecayPercent()),
+      "   demo - "..L["Demo mode"],
     }
     EPLedger:Print(table.concat(help, "\n"))
   else

@@ -33,6 +33,12 @@ if not mod.callbacks then
 end
 local callbacks = mod.callbacks
 
+-- Demo mode keeps its records in a transient table so they are never written
+-- to SavedVariables. Normal play uses the persistent guild-profile log.
+local function GetLogStore(self)
+  return rawget(self, "demoLog") or self.db.profile.log
+end
+
 -- Record layout:
 --   [1] timestamp, [2] kind ("EP"), [3] target name as passed to IncEPBy,
 --   [4] reason, [5] amount
@@ -93,6 +99,8 @@ local function FindRecordIndexById(log, id)
 end
 
 local function BroadcastEntry(entry)
+  -- Never broadcast transient demo records to the guild.
+  if rawget(mod, "demoLog") then return end
   local message = string.format(LOG_FORMAT,
       entry[1], entry[2], entry[3], entry[4], entry[5],
       entry[REC_ACTOR] or "", entry[REC_ID] or "",
@@ -107,9 +115,10 @@ local function AppendToLog(kind, event_type, name, reason, amount, mass, undo)
   entry[REC_ID] = NewRecordId()
   entry[REC_MAIN] = EPLedger:GetMain(name) or name
   entry[REC_OP] = ClassifyAction(reason, amount, mass)
-  table.insert(mod.db.profile.log, entry)
+  local log = GetLogStore(mod)
+  table.insert(log, entry)
   BroadcastEntry(entry)
-  callbacks:Fire("LogChanged", #mod.db.profile.log)
+  callbacks:Fire("LogChanged", #log)
 end
 
 function mod:LogSync(prefix, msg, distribution, sender)
@@ -125,7 +134,7 @@ function mod:LogSync(prefix, msg, distribution, sender)
   if not timestamp or kind ~= "EP" then return end
   if refId == "-" or refId == "" then refId = nil end
 
-  local log = mod.db.profile.log
+  local log = GetLogStore(mod)
   if id and id ~= "" then
     if FindRecordIndexById(log, id) then return end
   else
@@ -154,18 +163,19 @@ local function LogRecordToString(record)
 end
 
 function mod:GetNumRecords()
-  return #self.db.profile.log
+  return #GetLogStore(self)
 end
 
 function mod:GetLogRecord(i)
-  local logsize = #self.db.profile.log
-  assert(i >= 0 and i < #self.db.profile.log, "Index "..i.." is out of bounds")
+  local log = GetLogStore(self)
+  local logsize = #log
+  assert(i >= 0 and i < #log, "Index "..i.." is out of bounds")
 
-  return LogRecordToString(self.db.profile.log[logsize - i])
+  return LogRecordToString(log[logsize - i])
 end
 
 function mod:GetRecords()
-  return self.db.profile.log
+  return GetLogStore(self)
 end
 
 local function FoldQuery(query)
@@ -199,7 +209,7 @@ function mod:GetFilteredRecords(opts)
   end
 
   local result = {}
-  local log = self.db.profile.log
+  local log = GetLogStore(self)
   for i = #log, 1, -1 do
     local record = log[i]
     local amount = tonumber(record[5]) or 0
@@ -241,19 +251,19 @@ function mod:CanUndoRecord(record)
   if type(record) ~= "table" or not record[REC_ID] then return false end
   if record[REC_ACTOR] ~= UnitName("player") then return false end
   if record[REC_OP] ~= "award" and record[REC_OP] ~= "charge" then return false end
-  if IsUndone(self.db.profile.log, record[REC_ID]) then return false end
+  if IsUndone(GetLogStore(self), record[REC_ID]) then return false end
   local amount = tonumber(record[5]) or 0
   if amount == 0 then return false end
   if amount > 0 then
     local currentEP = EPLedger:GetEPGP(record[3])
     if not currentEP or currentEP < amount then return false end
   end
-  if not CanEditOfficerNote() or not GS:IsCurrentState() then return false end
+  if not EPLedger:CanModifyEP() then return false end
   return EPLedger:CanIncEPBy(L["Undo"].." "..tostring(record[4] or ""), -amount)
 end
 
 function mod:GetUndoableRecord()
-  local log = self.db.profile.log
+  local log = GetLogStore(self)
   for i = #log, 1, -1 do
     if self:CanUndoRecord(log[i]) then return log[i] end
   end
@@ -294,9 +304,10 @@ function mod:UndoRecord(record)
   entry[REC_MAIN] = record[REC_MAIN] or EPLedger:GetMain(name) or name
   entry[REC_OP] = "undo"
   entry[REC_REF] = record[REC_ID]
-  table.insert(self.db.profile.log, entry)
+  local log = GetLogStore(self)
+  table.insert(log, entry)
   BroadcastEntry(entry)
-  callbacks:Fire("LogChanged", #self.db.profile.log)
+  callbacks:Fire("LogChanged", #log)
   return true
 end
 

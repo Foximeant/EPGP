@@ -508,8 +508,13 @@ function EPLedger:IsAnyMemberInExtrasList()
   return selected._count ~= 0
 end
 
-function EPLedger:CanResetEPGP()
+function EPLedger:CanModifyEP()
+  if self.demoMode then return true end
   return CanEditOfficerNote() and GS:IsCurrentState()
+end
+
+function EPLedger:CanResetEPGP()
+  return self:CanModifyEP()
 end
 
 function EPLedger:ResetEPGP()
@@ -528,7 +533,7 @@ function EPLedger:ResetEPGP()
 end
 
 function EPLedger:CanDecayEPGP()
-  if not CanEditOfficerNote() or self.db.profile.decay_p == 0 or not GS:IsCurrentState() then
+  if not self:CanModifyEP() or self.db.profile.decay_p == 0 then
     return false
   end
   return true
@@ -566,7 +571,7 @@ function EPLedger:GetClass(name)
 end
 
 function EPLedger:CanIncEPBy(reason, amount)
-  if not CanEditOfficerNote() or not GS:IsCurrentState() then
+  if not self:CanModifyEP() then
     return false
   end
   if type(reason) ~= "string" or type(amount) ~= "number" or #reason == 0 then
