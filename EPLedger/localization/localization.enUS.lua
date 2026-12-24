@@ -80,3 +80,4 @@ L["EP-only version: GP and PR systems have been removed."] = true
 L["Effort Points (EP) tracking. GP and PR have been removed."] = true
 L["Custom EP reasons"] = true
 L["One reason per line. They appear in the EP reason dropdown for awards and deductions; stored locally for this character."] = true
+L["Search roster"] = true

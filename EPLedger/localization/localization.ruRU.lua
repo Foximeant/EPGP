@@ -75,3 +75,4 @@ L["EP-only version: GP and PR systems have been removed."] = "Версия то�
 L["Effort Points (EP) tracking. GP and PR have been removed."] = "Учёт очков усилий (EP). Системы GP и PR удалены."
 L["Custom EP reasons"] = "Свои причины для EP"
 L["One reason per line. They appear in the EP reason dropdown for awards and deductions; stored locally for this character."] = "По одной причине на строку. Они появятся в списке причин EP для начисления и списания; хранятся локально для этого персонажа."
+L["Search roster"] = "Поиск по ростеру"

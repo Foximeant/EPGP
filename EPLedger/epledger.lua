@@ -374,6 +374,59 @@ function EPLedger:GetMember(i)
   return standings[i]
 end
 
+local CYRILLIC_UPPER = {
+  "А", "Б", "В", "Г", "Д", "Е", "Ё", "Ж", "З", "И", "Й",
+  "К", "Л", "М", "Н", "О", "П", "Р", "С", "Т", "У", "Ф",
+  "Х", "Ц", "Ч", "Ш", "Щ", "Ъ", "Ы", "Ь", "Э", "Ю", "Я",
+}
+local CYRILLIC_LOWER = {
+  "а", "б", "в", "г", "д", "е", "ё", "ж", "з", "и", "й",
+  "к", "л", "м", "н", "о", "п", "р", "с", "т", "у", "ф",
+  "х", "ц", "ч", "ш", "щ", "ъ", "ы", "ь", "э", "ю", "я",
+}
+
+-- Lua 5.1's string.lower only folds ASCII, so fold Cyrillic letters too.
+local function FoldSearchText(text)
+  -- Lowercase ASCII bytes manually: string.lower is locale-dependent and may
+  -- corrupt UTF-8 Cyrillic bytes on some clients.
+  local folded = (text or ""):gsub("[A-Z]", function(ch)
+    return string.char(string.byte(ch) + 32)
+  end)
+  for i = 1, #CYRILLIC_UPPER do
+    folded = folded:gsub(CYRILLIC_UPPER[i], CYRILLIC_LOWER[i])
+  end
+  folded = folded:gsub("ё", "е")
+  return folded
+end
+
+-- Returns the mains whose name or any alt name contains query, sorted by
+-- the current standings order. Alt matches are shown under their main.
+function EPLedger:SearchMembers(query)
+  query = FoldSearchText(query or ""):match("^%s*(.-)%s*$") or ""
+  if query == "" then return nil end
+
+  local matches = {}
+  for main in pairs(ep_data) do
+    local matched = FoldSearchText(main):find(query, 1, true) ~= nil
+    if not matched and alt_data[main] then
+      for _, alt in ipairs(alt_data[main]) do
+        if FoldSearchText(alt):find(query, 1, true) then
+          matched = true
+          break
+        end
+      end
+    end
+    if matched then
+      matches[#matches + 1] = main
+    end
+  end
+
+  local order = self.db.profile.sort_order
+  if not comparators[order] then order = "EP" end
+  table.sort(matches, comparators[order])
+  return matches
+end
+
 function EPLedger:GetNumAlts(name)
   local alts = alt_data[name]
   if not alts then

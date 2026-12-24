@@ -862,6 +862,25 @@ local function CreateEPLedgerFrameStandings()
   main:SetHeight(358)
   main:SetPoint("TOPLEFT", EPLedgerFrame, 19, -72)
 
+  local searchLabel = main:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  searchLabel:SetText(L["Search roster"])
+  searchLabel:SetPoint("TOPLEFT", main, "TOPLEFT", 0, -3)
+
+  local searchBox = CreateFrame("EditBox", "$parentSearchBox", main, "InputBoxTemplate")
+  searchBox:SetFontObject("GameFontHighlightSmall")
+  searchBox:SetHeight(22)
+  searchBox:SetAutoFocus(false)
+  searchBox:SetMaxLetters(60)
+  searchBox:SetPoint("LEFT", searchLabel, "RIGHT", 6, 0)
+  searchBox:SetPoint("RIGHT", main, "RIGHT", -4, 0)
+  searchBox:SetScript("OnEscapePressed", function(self)
+    self:SetText("")
+    self:ClearFocus()
+  end)
+  searchBox:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+  end)
+
   local award = CreateFrame("Button", nil, main, "UIPanelButtonTemplate")
   award:SetNormalFontObject("GameFontNormalSmall")
   award:SetHighlightFontObject("GameFontHighlightSmall")
@@ -976,10 +995,10 @@ local function CreateEPLedgerFrameStandings()
                           "|cFFFFFFFF"..EPLedger:GetNumMembersInAwardList().."|r")
   end
 
-  -- Make the table frame
+  -- Make the table frame (below the search box)
   local tabl = CreateFrame("Frame", nil, main)
-  tabl:SetPoint("TOPLEFT")
-  tabl:SetPoint("TOPRIGHT")
+  tabl:SetPoint("TOPLEFT", main, "TOPLEFT", 0, -26)
+  tabl:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -26)
   tabl:SetPoint("BOTTOM", modeText, "TOP")
   -- Also hook the status texts to update on show
   tabl:SetScript(
@@ -1064,13 +1083,27 @@ local function CreateEPLedgerFrameStandings()
     modeText:TextUpdate()
 
     local offset = FauxScrollFrame_GetOffset(EPLedgerScrollFrame)
-    local numMembers = EPLedger:GetNumMembers()
+    local query = rowFrame.searchText
+    local results
+    if query and query ~= "" then
+      results = EPLedger:SearchMembers(query)
+    end
+    local numMembers
+    if results then
+      numMembers = #results
+    else
+      numMembers = EPLedger:GetNumMembers()
+    end
     local numDisplayedMembers = math.min(#rowFrame.rows, numMembers - offset)
     for i=1,#rowFrame.rows do
       local row = rowFrame.rows[i]
       local j = i + offset
       if j <= numMembers then
-        row.name = EPLedger:GetMember(j)
+        if results then
+          row.name = results[j]
+        else
+          row.name = EPLedger:GetMember(j)
+        end
         row.cells[1]:SetText(row.name)
         local c = RAID_CLASS_COLORS[EPLedger:GetClass(row.name)]
         row.cells[1]:SetTextColor(c.r, c.g, c.b)
@@ -1115,6 +1148,13 @@ local function CreateEPLedgerFrameStandings()
   EPLedger.RegisterCallback(rowFrame, "StandingsChanged",
                         function() rowFrame.needUpdate = true end)
   rowFrame:SetScript("OnShow", UpdateStandings)
+  searchBox:SetScript("OnTextChanged", function(self)
+    rowFrame.searchText = self:GetText()
+    rowFrame.needUpdate = true
+    if FauxScrollFrame_SetOffset then
+      FauxScrollFrame_SetOffset(scrollBar, 0)
+    end
+  end)
   scrollBar:SetScript(
     "OnVerticalScroll",
     function(self, value)
