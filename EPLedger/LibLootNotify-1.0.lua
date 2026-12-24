@@ -255,7 +255,7 @@ frame:RegisterEvent("LOOT_SLOT_CLEARED")
 frame:RegisterEvent("LOOT_OPENED")
 frame:RegisterEvent("BONUS_ROLL_RESULT")
 lib:RegisterComm("EPLedgerBONUS", lib.BonusMessageReceiver)
-lib:RegisterComm("EPLedgerCORPSELOOT", CorpseLootReceiver)
+lib:RegisterComm("EPLedgerLoot", CorpseLootReceiver)
 frame:SetScript("OnEvent",
                 function(self, event, ...)
                   if event == "CHAT_MSG_LOOT" then
