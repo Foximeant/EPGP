@@ -84,7 +84,7 @@ end
 
 local function HandleBonusLootResult(rewardType, rewardLink, rewardQuantity)
   local _, numCoins = GetCurrencyInfo(776) -- warforged seal, see http://www.wowhead.com/currencies
-  lib:SendCommMessage("EPLedgerBONUS", format("BONUS_LOOT_RESULT^%s^%s^%s", tostring(rewardType),
+  lib:SendCommMessage("EPLBonus", format("BONUS_LOOT_RESULT^%s^%s^%s", tostring(rewardType),
 					  tostring(rewardLink), tostring(numCoins - 1)), "RAID", nil, "ALERT")
 end
 
@@ -254,8 +254,8 @@ frame:RegisterEvent("CHAT_MSG_LOOT")
 frame:RegisterEvent("LOOT_SLOT_CLEARED")
 frame:RegisterEvent("LOOT_OPENED")
 frame:RegisterEvent("BONUS_ROLL_RESULT")
-lib:RegisterComm("EPLedgerBONUS", lib.BonusMessageReceiver)
-lib:RegisterComm("EPLedgerLoot", CorpseLootReceiver)
+lib:RegisterComm("EPLBonus", lib.BonusMessageReceiver)
+lib:RegisterComm("EPLLoot", CorpseLootReceiver)
 frame:SetScript("OnEvent",
                 function(self, event, ...)
                   if event == "CHAT_MSG_LOOT" then

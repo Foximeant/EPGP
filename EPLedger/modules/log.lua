@@ -51,14 +51,14 @@ local function AppendToLog(kind, event_type, name, reason, amount, mass, undo)
     end
     local entry = {GetTimestamp(), kind, name, reason, amount}
     table.insert(mod.db.profile.log, entry)
-    mod:SendCommMessage("EPLedger", string.format(LOG_FORMAT, unpack(entry)),
+    mod:SendCommMessage("EPL", string.format(LOG_FORMAT, unpack(entry)),
                         "GUILD", nil, "BULK")
     callbacks:Fire("LogChanged", #mod.db.profile.log)
   end
 end
 
 function mod:LogSync(prefix, msg, distribution, sender)
-  if prefix == "EPLedger" and sender ~= UnitName("player") then
+    if prefix == "EPL" and sender ~= UnitName("player") then
     local timestamp, kind, name, reason, amount = deformat(msg, LOG_FORMAT)
     -- Ignore old GP records from players who still run an older addon.
     if timestamp and kind == "EP" then
@@ -212,7 +212,7 @@ end
 
 function mod:OnEnable()
   EPLedger.RegisterCallback(mod, "EPAward", AppendToLog, "EP")
-  mod:RegisterComm("EPLedger", "LogSync")
+  mod:RegisterComm("EPL", "LogSync")
   self:RegisterEvent("PLAYER_ENTERING_WORLD")
 
   -- Upgrade the logs from older dbs

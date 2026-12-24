@@ -109,6 +109,7 @@ function EPLedger:SetupOptions()
   end
 
   EPLedger:RegisterChatCommand("epledger", "ProcessCommand")
+  EPLedger:RegisterChatCommand("epl", "ProcessCommand")
 end
 
 function EPLedger:ProcessCommand(str)

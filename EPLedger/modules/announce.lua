@@ -99,7 +99,7 @@ function mod:LootEpics(event_name, loot)
     local _, _, itemRarity, ilvl = GetItemInfo(itemLink)
     if itemRarity and itemRarity >= ITEM_QUALITY_EPIC then
       mod:AnnounceTo("RAID", "%s (ilvl %d)", itemLink, ilvl or 1)
-      AC:SendCommMessage("EPLedgerLoot", tostring(itemLink), "RAID", nil, "ALERT")
+      AC:SendCommMessage("EPLLoot", tostring(itemLink), "RAID", nil, "ALERT")
     end
   end
 end
