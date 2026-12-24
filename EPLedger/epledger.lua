@@ -399,6 +399,10 @@ local function FoldSearchText(text)
   return folded
 end
 
+function EPLedger:FoldSearchText(text)
+  return FoldSearchText(text)
+end
+
 -- Returns the mains whose name or any alt name contains query, sorted by
 -- the current standings order. Alt matches are shown under their main.
 function EPLedger:SearchMembers(query)

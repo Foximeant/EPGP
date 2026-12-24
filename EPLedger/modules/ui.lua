@@ -235,11 +235,11 @@ local function CreateEPLedgerLogFrame()
   table.insert(SIDEFRAMES, f)
 
   f:SetResizable(true)
-  f:SetMinResize(600, 435)
+  f:SetMinResize(640, 435)
   f:SetMaxResize(1200, 435)
 
   f:Hide()
-  f:SetWidth(600)
+  f:SetWidth(720)
   f:SetHeight(435)
   f:SetPoint("TOPLEFT", EPLedgerFrame, "TOPRIGHT", -37, -6)
 
@@ -251,7 +251,7 @@ local function CreateEPLedgerLogFrame()
 
   t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   t:SetPoint("TOPLEFT", f, "TOPLEFT", 17, -17)
-  t:SetText(L["Personal Action Log"])
+  t:SetText(L["EP Log"])
 
   f:SetBackdrop(
     {
@@ -292,53 +292,87 @@ local function CreateEPLedgerLogFrame()
   local cb = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   cb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -3)
 
+  local log = EPLedger:GetModule("log")
+
+  local searchLabel = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  searchLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 17, -38)
+  searchLabel:SetText(L["Search:"])
+
+  local periodButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  periodButton:SetNormalFontObject("GameFontNormalSmall")
+  periodButton:SetHighlightFontObject("GameFontHighlightSmall")
+  periodButton:SetDisabledFontObject("GameFontDisableSmall")
+  periodButton:SetHeight(BUTTON_HEIGHT)
+  periodButton:SetWidth(170)
+  periodButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -33)
+
+  local typeButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  typeButton:SetNormalFontObject("GameFontNormalSmall")
+  typeButton:SetHighlightFontObject("GameFontHighlightSmall")
+  typeButton:SetDisabledFontObject("GameFontDisableSmall")
+  typeButton:SetHeight(BUTTON_HEIGHT)
+  typeButton:SetWidth(156)
+  typeButton:SetPoint("RIGHT", periodButton, "LEFT", -6, 0)
+
+  local searchBox = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+  searchBox:SetFontObject("GameFontHighlightSmall")
+  searchBox:SetHeight(22)
+  searchBox:SetAutoFocus(false)
+  searchBox:SetMaxLetters(80)
+  searchBox:SetPoint("LEFT", searchLabel, "RIGHT", 6, 0)
+  searchBox:SetPoint("RIGHT", typeButton, "LEFT", -8, 0)
+
+  local summary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  summary:SetPoint("TOPLEFT", f, "TOPLEFT", 17, -64)
+  summary:SetPoint("TOPRIGHT", f, "TOPRIGHT", -17, -64)
+  summary:SetJustifyH("LEFT")
+  summary:SetHeight(16)
+
+  local header = CreateFrame("Frame", nil, f)
+  header:SetPoint("TOPLEFT", f, "TOPLEFT", 21, -86)
+  header:SetPoint("TOPRIGHT", f, "TOPRIGHT", -44, -86)
+  header:SetHeight(16)
+
+  local headerTexts = { L["Time"], L["Player"], "EP", L["Reason"], L["Author"] }
+  local headers = {}
+  for i = 1, 5 do
+    local fs = header:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    fs:SetHeight(16)
+    fs:SetJustifyH(i == 3 and "RIGHT" or "LEFT")
+    fs:SetText(headerTexts[i])
+    fs:SetTextColor(1, 0.82, 0)
+    headers[i] = fs
+  end
+
   local undo = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   undo:SetNormalFontObject("GameFontNormalSmall")
   undo:SetHighlightFontObject("GameFontHighlightSmall")
   undo:SetDisabledFontObject("GameFontDisableSmall")
   undo:SetHeight(BUTTON_HEIGHT)
-  undo:SetText(L["Undo"])
+  undo:SetText(L["Undo my action"])
   undo:SetWidth(undo:GetTextWidth() + BUTTON_TEXT_PADDING)
   undo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -17, 13)
-  undo:SetScript(
-    "OnClick",
-    function (self, value) EPLedger:GetModule("log"):UndoLastAction() end)
-  undo:SetScript(
-    "OnUpdate",
-    function (self)
-      if EPLedger:GetModule("log"):CanUndo() then
-        self:Enable()
-      else
-        self:Disable()
-      end
-    end)
-
-  local redo = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  redo:SetNormalFontObject("GameFontNormalSmall")
-  redo:SetHighlightFontObject("GameFontHighlightSmall")
-  redo:SetDisabledFontObject("GameFontDisableSmall")
-  redo:SetHeight(BUTTON_HEIGHT)
-  redo:SetText(L["Redo"])
-  redo:SetWidth(redo:GetTextWidth() + BUTTON_TEXT_PADDING)
-  redo:SetPoint("RIGHT", undo, "LEFT")
-  redo:SetScript(
-    "OnClick",
-    function (self, value) EPLedger:GetModule("log"):RedoLastUndo() end)
-  redo:SetScript(
-    "OnUpdate",
-    function (self)
-      if EPLedger:GetModule("log"):CanRedo() then
-        self:Enable()
-      else
-        self:Disable()
-      end
-    end)
+  undo:SetScript("OnClick", function()
+    local record = log:GetUndoableRecord()
+    if not record then return end
+    DLG:Spawn("EPLedger_CONFIRM_UNDO", {
+      record = record,
+      text = log:GetUndoConfirmationText(record),
+    })
+  end)
+  undo:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(L["Undo my action"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Undoes your own last single award or charge; a reversing entry is added to the journal."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  undo:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   local scrollParent = CreateFrame("Frame", nil, f)
-  scrollParent:SetPoint("TOP", t, "TOP", 0, -16)
-  scrollParent:SetPoint("BOTTOM", redo, "TOP", 0, 0)
-  scrollParent:SetPoint("LEFT", f, "LEFT", 16, 0)
-  scrollParent:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+  scrollParent:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
+  scrollParent:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -2)
+  scrollParent:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 45)
+  scrollParent:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 45)
   scrollParent:SetBackdrop(
     {
       bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -357,22 +391,36 @@ local function CreateEPLedgerLogFrame()
 
   local font = "ChatFontSmall"
   local fontHeight = select(2, getglobal(font):GetFont())
-  local recordHeight = fontHeight + 2
-  local recordWidth = scrollParent:GetWidth() - 35
-  local numLogRecordFrames = math.floor(
-    (scrollParent:GetHeight() - 3) / recordHeight)
-  local record = scrollParent:CreateFontString("EPLedgerLogRecordFrame1", "OVERLAY", font)
-  record:SetHeight(recordHeight)
-  record:SetWidth(recordWidth)
-  record:SetNonSpaceWrap(false)
-  record:SetPoint("TOPLEFT", scrollParent, "TOPLEFT", 5, -3)
-  for i=2,numLogRecordFrames do
-    record = scrollParent:CreateFontString("EPLedgerLogRecordFrame"..i, "OVERLAY", font)
-    record:SetHeight(recordHeight)
-    record:SetWidth(recordWidth)
-    record:SetNonSpaceWrap(false)
-    record:SetPoint("TOPLEFT", "EPLedgerLogRecordFrame"..(i-1), "BOTTOMLEFT")
+  local rowHeight = fontHeight + 4
+  local numRows = math.floor((scrollParent:GetHeight() - 4) / rowHeight)
+  local rows = {}
+  for i = 1, numRows do
+    local row = CreateFrame("Button", nil, scrollParent)
+    row:SetHeight(rowHeight)
+    row:SetPoint("LEFT", scrollParent, "LEFT", 5, 0)
+    row:SetPoint("RIGHT", scrollParent, "RIGHT", -28, 0)
+    if i == 1 then
+      row:SetPoint("TOP", scrollParent, "TOP", 0, -2)
+    else
+      row:SetPoint("TOP", rows[i - 1], "BOTTOM", 0, 0)
+    end
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.cells = {}
+    for c = 1, 5 do
+      local cell = row:CreateFontString(nil, "ARTWORK", font)
+      cell:SetHeight(rowHeight)
+      cell:SetJustifyH(c == 3 and "RIGHT" or "LEFT")
+      cell:SetPoint("LEFT", row, "LEFT", 0, 0)
+      row.cells[c] = cell
+    end
+    rows[i] = row
   end
+
+  local emptyText = scrollParent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  emptyText:SetPoint("CENTER", scrollParent, "CENTER", 0, 0)
+  emptyText:SetText(L["No records"])
+  emptyText:SetTextColor(0.7, 0.7, 0.7)
+  emptyText:Hide()
 
   local scrollBar = CreateFrame("ScrollFrame", "EPLedgerLogRecordScrollFrame",
                                 scrollParent, "FauxScrollFrameTemplateLight")
@@ -380,40 +428,213 @@ local function CreateEPLedgerLogFrame()
   scrollBar:SetHeight(scrollParent:GetHeight() - 10)
   scrollBar:SetPoint("TOPRIGHT", scrollParent, "TOPRIGHT", -28, -6)
 
-  function LogChanged()
-    if not EPLedgerLogFrame:IsVisible() then
-      return
+  local TYPE_FILTERS = {
+    { key = "all", label = L["Type: all"] },
+    { key = "awards", label = L["Type: awards"] },
+    { key = "charges", label = L["Type: charges"] },
+  }
+  local PERIOD_FILTERS = {
+    { key = "all", label = L["Period: all time"] },
+    { key = "today", label = L["Period: today"] },
+    { key = "week", label = L["Period: 7 days"] },
+  }
+  local filter = { typeIndex = 1, periodIndex = 1, query = "" }
+
+  local COLOR_POS = { 0.35, 1, 0.45 }
+  local COLOR_NEG = { 1, 0.42, 0.42 }
+  local COLOR_MUTED = { 0.65, 0.65, 0.65 }
+
+  local function TargetLabel(record)
+    local name = tostring(record[3] or "?")
+    local main = record[8]
+    if main and main ~= "" and main ~= name then
+      return name.." -> "..main
     end
-    local log = EPLedger:GetModule("log")
+    return name
+  end
+
+  local function AuthorLabel(record)
+    if record[6] and record[6] ~= "" then return record[6] end
+    return L["Unknown author"]
+  end
+
+  local function LayoutColumns(totalWidth)
+    local gap = 8
+    local wTime, wEP, wAuthor = 86, 48, 108
+    local remaining = totalWidth - gap * 4 - wTime - wEP - wAuthor
+    local wTarget = math.floor(remaining * 0.4)
+    if wTarget < 110 then wTarget = 110 end
+    if wTarget > 200 then wTarget = 200 end
+    local wReason = remaining - wTarget
+    local widths = { wTime, wTarget, wEP, wReason, wAuthor }
+    local xs = {}
+    local pos = 0
+    for i = 1, 5 do
+      xs[i] = pos
+      pos = pos + widths[i] + gap
+    end
+    return widths, xs
+  end
+
+  local function PlaceCell(cell, x, width)
+    cell:ClearAllPoints()
+    cell:SetPoint("TOPLEFT", cell:GetParent(), "TOPLEFT", x, 0)
+    cell:SetWidth(width)
+  end
+
+  local function FillRow(row, record)
+    row.record = record
+    local amount = tonumber(record[5]) or 0
+    local timestamp = tonumber(record[1]) or 0
+
+    row.cells[1]:SetText(date("%d.%m.%y %H:%M", timestamp))
+    row.cells[1]:SetTextColor(COLOR_MUTED[1], COLOR_MUTED[2], COLOR_MUTED[3])
+
+    row.cells[2]:SetText(TargetLabel(record))
+    local targetClass = EPLedger:GetClass(record[3])
+    local classColor = targetClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[targetClass]
+    if classColor then
+      row.cells[2]:SetTextColor(classColor.r, classColor.g, classColor.b)
+    else
+      row.cells[2]:SetTextColor(1, 1, 1)
+    end
+
+    row.cells[3]:SetText(string.format("%+d", amount))
+    if amount > 0 then
+      row.cells[3]:SetTextColor(COLOR_POS[1], COLOR_POS[2], COLOR_POS[3])
+    elseif amount < 0 then
+      row.cells[3]:SetTextColor(COLOR_NEG[1], COLOR_NEG[2], COLOR_NEG[3])
+    else
+      row.cells[3]:SetTextColor(COLOR_MUTED[1], COLOR_MUTED[2], COLOR_MUTED[3])
+    end
+
+    row.cells[4]:SetText(tostring(record[4] or ""))
+    row.cells[4]:SetTextColor(1, 1, 1)
+
+    local author = AuthorLabel(record)
+    row.cells[5]:SetText(author)
+    local authorClass = record[6] and EPLedger:GetClass(record[6])
+    local authorColor = authorClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[authorClass]
+    if authorColor then
+      row.cells[5]:SetTextColor(authorColor.r, authorColor.g, authorColor.b)
+    else
+      row.cells[5]:SetTextColor(COLOR_MUTED[1], COLOR_MUTED[2], COLOR_MUTED[3])
+    end
+  end
+
+  local function SummarizeText(records)
+    local awarded, charged, net, count = log:Summarize(records)
+    local netColor = net >= 0 and "|cff66ff88" or "|cffff6666"
+    return string.format(L["Awarded: %s | Charged: %s | Net: %s | Records: %d"],
+                         "|cff66ff88"..string.format("%+d", awarded).."|r",
+                         "|cffff6666"..string.format("%+d", charged).."|r",
+                         netColor..string.format("%+d", net).."|r", count)
+  end
+
+  local function RefreshLog()
+    if not f:IsVisible() then return end
+    local records = log:GetFilteredRecords({
+      query = filter.query,
+      kind = TYPE_FILTERS[filter.typeIndex].key,
+      period = PERIOD_FILTERS[filter.periodIndex].key,
+    })
+
+    local widths, xs = LayoutColumns(header:GetWidth())
+    for i = 1, 5 do
+      headers[i]:ClearAllPoints()
+      headers[i]:SetPoint("TOPLEFT", header, "TOPLEFT", xs[i], 0)
+      headers[i]:SetWidth(widths[i])
+    end
+
+    local total = #records
     local offset = FauxScrollFrame_GetOffset(scrollBar)
-    local numRecords = log:GetNumRecords()
-    local numDisplayedRecords = math.min(numLogRecordFrames, numRecords - offset)
-    local recordWidth = scrollParent:GetWidth() - 35
-    for i=1,numLogRecordFrames do
-      local record = getglobal("EPLedgerLogRecordFrame"..i)
-      record:SetWidth(recordWidth)
-      local logIndex = i + offset - 1
-      if logIndex < numRecords then
-        record:SetText(log:GetLogRecord(logIndex))
-        record:SetJustifyH("LEFT")
-        record:Show()
+    if offset > 0 and offset >= total then
+      offset = 0
+      FauxScrollFrame_SetOffset(scrollBar, 0)
+    end
+
+    for i = 1, #rows do
+      local row = rows[i]
+      local record = records[offset + i]
+      if record then
+        for c = 1, 5 do
+          PlaceCell(row.cells[c], xs[c], widths[c])
+        end
+        FillRow(row, record)
+        row:Show()
       else
-        record:Hide()
+        row.record = nil
+        row:Hide()
       end
     end
 
-    FauxScrollFrame_Update(
-      scrollBar, numRecords, numDisplayedRecords, recordHeight)
+    summary:SetText(SummarizeText(records))
+    if total == 0 then emptyText:Show() else emptyText:Hide() end
+    FauxScrollFrame_Update(scrollBar, total, math.min(#rows, total - offset), rowHeight)
+    if log:CanUndo() then undo:Enable() else undo:Disable() end
   end
 
-  EPLedgerLogFrame:SetScript("OnShow", LogChanged)
-  EPLedgerLogFrame:SetScript("OnSizeChanged", LogChanged)
-  scrollBar:SetScript(
-    "OnVerticalScroll",
-    function(self, value)
-      FauxScrollFrame_OnVerticalScroll(scrollBar, value, recordHeight, LogChanged)
+  local function ResetScroll()
+    if FauxScrollFrame_SetOffset then
+      FauxScrollFrame_SetOffset(scrollBar, 0)
+    end
+  end
+
+  for _, row in ipairs(rows) do
+    row:SetScript("OnEnter", function(self)
+      local record = self.record
+      if not record then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(L["EP change"], 1, 0.82, 0)
+      GameTooltip:AddDoubleLine(L["Time"], date("%d.%m.%Y %H:%M:%S", tonumber(record[1]) or 0), 1, 1, 1, 1, 1, 1)
+      GameTooltip:AddDoubleLine(L["Player"], TargetLabel(record), 1, 1, 1, 1, 1, 1)
+      GameTooltip:AddDoubleLine("EP", string.format("%+d", tonumber(record[5]) or 0), 1, 1, 1, 1, 1, 1)
+      GameTooltip:AddDoubleLine(L["Reason"], tostring(record[4] or ""), 1, 1, 1, 1, 1, 1)
+      GameTooltip:AddDoubleLine(L["Author"], AuthorLabel(record), 1, 1, 1, 1, 1, 1)
+      if record[7] then
+        GameTooltip:AddDoubleLine("ID", tostring(record[7]), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
+      end
+      GameTooltip:Show()
     end)
-  EPLedger:GetModule("log"):RegisterCallback("LogChanged", LogChanged)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+
+  typeButton:SetText(TYPE_FILTERS[filter.typeIndex].label)
+  periodButton:SetText(PERIOD_FILTERS[filter.periodIndex].label)
+  typeButton:SetScript("OnClick", function()
+    filter.typeIndex = filter.typeIndex % #TYPE_FILTERS + 1
+    typeButton:SetText(TYPE_FILTERS[filter.typeIndex].label)
+    ResetScroll()
+    RefreshLog()
+  end)
+  periodButton:SetScript("OnClick", function()
+    filter.periodIndex = filter.periodIndex % #PERIOD_FILTERS + 1
+    periodButton:SetText(PERIOD_FILTERS[filter.periodIndex].label)
+    ResetScroll()
+    RefreshLog()
+  end)
+  searchBox:SetScript("OnTextChanged", function(self)
+    filter.query = self:GetText()
+    ResetScroll()
+    RefreshLog()
+  end)
+  searchBox:SetScript("OnEscapePressed", function(self)
+    self:SetText("")
+    self:ClearFocus()
+  end)
+  searchBox:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+  end)
+
+  f:SetScript("OnShow", RefreshLog)
+  f:SetScript("OnSizeChanged", RefreshLog)
+  scrollBar:SetScript("OnVerticalScroll", function(self, value)
+    FauxScrollFrame_OnVerticalScroll(scrollBar, value, rowHeight, RefreshLog)
+  end)
+  log:RegisterCallback("LogChanged", RefreshLog)
+  -- EP values arrive from guild notes asynchronously; refresh the undo button
+  -- availability when the roster state updates.
+  EPLedger.RegisterCallback(f, "StandingsChanged", RefreshLog)
 end
 
 local function EPLedgerSideFrameEPDropDown_SetList(dropDown)
@@ -902,7 +1123,7 @@ local function CreateEPLedgerFrameStandings()
   log:SetDisabledFontObject("GameFontDisableSmall")
   log:SetHeight(BUTTON_HEIGHT)
   log:SetPoint("BOTTOMRIGHT")
-  log:SetText(GUILD_BANK_LOG)
+  log:SetText(L["Journal"])
   log:SetWidth(log:GetTextWidth() + BUTTON_TEXT_PADDING)
   log:SetScript(
     "OnClick",

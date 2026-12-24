@@ -1,10 +1,19 @@
 --
 -- GetNumRecords(): Returns the number of log records.
 --
--- GetLogRecord(i): Returns the ith log record starting 0.
+-- GetLogRecord(i): Returns the ith log record starting 0 as formatted text.
 --
--- UndoLastAction(): Removes the last entry from the log and undoes
--- its action. The undone action is not logged.
+-- GetRecords(): Returns the raw chronological log table (oldest first).
+--
+-- GetFilteredRecords(opts): Returns matching records newest first.
+--   opts.query  — substring of player, main, author or reason
+--   opts.kind   — "all", "awards" (amount > 0) or "charges" (amount < 0)
+--   opts.period — "all", "today" or "week"
+--
+-- Summarize(records): Returns total awarded, total charged, net and count.
+--
+-- UndoRecord(record): Adds a synced reversing EP entry for your own last
+-- single award or charge. The original record is kept in the journal.
 --
 -- This module also fires the following messages.
 --
@@ -24,6 +33,16 @@ if not mod.callbacks then
 end
 local callbacks = mod.callbacks
 
+-- Record layout:
+--   [1] timestamp, [2] kind ("EP"), [3] target name as passed to IncEPBy,
+--   [4] reason, [5] amount
+--   [6] author (player who made the change), [7] unique record id,
+--   [8] main name, [9] operation type, [10] referenced record id (undo)
+local REC_ACTOR, REC_ID, REC_MAIN, REC_OP, REC_REF = 6, 7, 8, 9, 10
+
+local LOG_FORMAT_LEGACY = "LOG:%d\31%s\31%s\31%s\31%d"
+local LOG_FORMAT = "LOG2:%d\31%s\31%s\31%s\31%d\31%s\31%s\31%s\31%s\31%s"
+
 local timestamp_t = {}
 local function GetTimestamp(diff)
   timestamp_t.month = select(2, CalendarGetDate())
@@ -41,32 +60,86 @@ local function GetTimestamp(diff)
   return time(timestamp_t)
 end
 
-local LOG_FORMAT = "LOG:%d\31%s\31%s\31%s\31%d"
+local function StartOfDay(daysAgo)
+  local month = select(2, CalendarGetDate())
+  local day = select(3, CalendarGetDate()) - (daysAgo or 0)
+  local year = select(4, CalendarGetDate())
+  return time({year = year, month = month, day = day, hour = 0, min = 0, sec = 0})
+end
 
-local function AppendToLog(kind, event_type, name, reason, amount, mass, undo)
-  if not undo then
-    -- Clear the redo table
-    for k,_ in ipairs(mod.db.profile.redo) do
-      mod.db.profile.redo[k] = nil
-    end
-    local entry = {GetTimestamp(), kind, name, reason, amount}
-    table.insert(mod.db.profile.log, entry)
-    mod:SendCommMessage("EPL", string.format(LOG_FORMAT, unpack(entry)),
-                        "GUILD", nil, "BULK")
-    callbacks:Fire("LogChanged", #mod.db.profile.log)
+local recordSerial = 0
+local function NewRecordId()
+  recordSerial = recordSerial + 1
+  return string.format("%s-%d-%d-%d", UnitName("player") or "?",
+                       GetTimestamp(), recordSerial, math.random(100000, 999999))
+end
+
+local function ClassifyAction(reason, amount, mass)
+  if mass then
+    local text = tostring(reason or "")
+    if text == "Reset" then return "reset" end
+    if text:match("^Decay ") then return "decay" end
+    return "mass"
+  end
+  if (tonumber(amount) or 0) < 0 then return "charge" end
+  return "award"
+end
+
+local function FindRecordIndexById(log, id)
+  if not id or id == "" then return nil end
+  for i = #log, 1, -1 do
+    if log[i][REC_ID] == id then return i end
   end
 end
 
+local function BroadcastEntry(entry)
+  local message = string.format(LOG_FORMAT,
+      entry[1], entry[2], entry[3], entry[4], entry[5],
+      entry[REC_ACTOR] or "", entry[REC_ID] or "",
+      entry[REC_MAIN] or "", entry[REC_OP] or "", entry[REC_REF] or "-")
+  mod:SendCommMessage("EPL", message, "GUILD", nil, "BULK")
+end
+
+local function AppendToLog(kind, event_type, name, reason, amount, mass, undo)
+  if undo then return end
+  local entry = {GetTimestamp(), kind, name, reason, amount}
+  entry[REC_ACTOR] = UnitName("player") or "?"
+  entry[REC_ID] = NewRecordId()
+  entry[REC_MAIN] = EPLedger:GetMain(name) or name
+  entry[REC_OP] = ClassifyAction(reason, amount, mass)
+  table.insert(mod.db.profile.log, entry)
+  BroadcastEntry(entry)
+  callbacks:Fire("LogChanged", #mod.db.profile.log)
+end
+
 function mod:LogSync(prefix, msg, distribution, sender)
-    if prefix == "EPL" and sender ~= UnitName("player") then
-    local timestamp, kind, name, reason, amount = deformat(msg, LOG_FORMAT)
-    -- Ignore old GP records from players who still run an older addon.
-    if timestamp and kind == "EP" then
-      local entry = {tonumber(timestamp), kind, name, reason, tonumber(amount)}
-      table.insert(mod.db.profile.log, entry)
-      callbacks:Fire("LogChanged", #self.db.profile.log)
-    end
+  if prefix ~= "EPL" or sender == UnitName("player") then return end
+
+  local timestamp, kind, name, reason, amount, actor, id, main, op, refId
+  if string.sub(msg, 1, 5) == "LOG2:" then
+    timestamp, kind, name, reason, amount, actor, id, main, op, refId =
+        deformat(msg, LOG_FORMAT)
+  else
+    timestamp, kind, name, reason, amount = deformat(msg, LOG_FORMAT_LEGACY)
   end
+  if not timestamp or kind ~= "EP" then return end
+  if refId == "-" or refId == "" then refId = nil end
+
+  local log = mod.db.profile.log
+  if id and id ~= "" then
+    if FindRecordIndexById(log, id) then return end
+  else
+    id = nil
+  end
+
+  local entry = {tonumber(timestamp), kind, name, reason, tonumber(amount)}
+  if actor and actor ~= "" then entry[REC_ACTOR] = actor end
+  if id then entry[REC_ID] = id end
+  if main and main ~= "" then entry[REC_MAIN] = main end
+  if op and op ~= "" then entry[REC_OP] = op end
+  if refId and refId ~= "" then entry[REC_REF] = refId end
+  table.insert(log, entry)
+  callbacks:Fire("LogChanged", #log)
 end
 
 local function LogRecordToString(record)
@@ -91,54 +164,146 @@ function mod:GetLogRecord(i)
   return LogRecordToString(self.db.profile.log[logsize - i])
 end
 
-function mod:CanUndo()
-  if not CanEditOfficerNote() or not GS:IsCurrentState() then
-    return false
+function mod:GetRecords()
+  return self.db.profile.log
+end
+
+local function FoldQuery(query)
+  query = EPLedger:FoldSearchText(query or "")
+  return query:match("^%s*(.-)%s*$") or ""
+end
+
+local function MatchesQuery(record, query)
+  if query == "" then return true end
+  local fields = { record[3], record[4], record[REC_ACTOR], record[REC_MAIN] }
+  for i = 1, #fields do
+    local value = fields[i]
+    if type(value) == "string" and
+       EPLedger:FoldSearchText(value):find(query, 1, true) then
+      return true
+    end
   end
-  return #self.db.profile.log ~= 0
+  return false
+end
+
+function mod:GetFilteredRecords(opts)
+  opts = opts or {}
+  local query = FoldQuery(opts.query)
+  local kind = opts.kind or "all"
+  local period = opts.period or "all"
+  local since
+  if period == "today" then
+    since = StartOfDay(0)
+  elseif period == "week" then
+    since = StartOfDay(6)
+  end
+
+  local result = {}
+  local log = self.db.profile.log
+  for i = #log, 1, -1 do
+    local record = log[i]
+    local amount = tonumber(record[5]) or 0
+    local timestamp = tonumber(record[1]) or 0
+    local include = true
+    if kind == "awards" and amount <= 0 then include = false end
+    if kind == "charges" and amount >= 0 then include = false end
+    if since and timestamp < since then include = false end
+    if include and not MatchesQuery(record, query) then include = false end
+    if include then table.insert(result, record) end
+  end
+  return result
+end
+
+function mod:Summarize(records)
+  local awarded, charged = 0, 0
+  for _, record in ipairs(records) do
+    local amount = tonumber(record[5]) or 0
+    if amount > 0 then
+      awarded = awarded + amount
+    elseif amount < 0 then
+      charged = charged + amount
+    end
+  end
+  return awarded, charged, awarded + charged, #records
+end
+
+local function IsUndone(log, recordId)
+  for i = #log, 1, -1 do
+    local record = log[i]
+    if record[REC_OP] == "undo" and record[REC_REF] == recordId then
+      return true
+    end
+  end
+  return false
+end
+
+function mod:CanUndoRecord(record)
+  if type(record) ~= "table" or not record[REC_ID] then return false end
+  if record[REC_ACTOR] ~= UnitName("player") then return false end
+  if record[REC_OP] ~= "award" and record[REC_OP] ~= "charge" then return false end
+  if IsUndone(self.db.profile.log, record[REC_ID]) then return false end
+  local amount = tonumber(record[5]) or 0
+  if amount == 0 then return false end
+  if amount > 0 then
+    local currentEP = EPLedger:GetEPGP(record[3])
+    if not currentEP or currentEP < amount then return false end
+  end
+  if not CanEditOfficerNote() or not GS:IsCurrentState() then return false end
+  return EPLedger:CanIncEPBy(L["Undo"].." "..tostring(record[4] or ""), -amount)
+end
+
+function mod:GetUndoableRecord()
+  local log = self.db.profile.log
+  for i = #log, 1, -1 do
+    if self:CanUndoRecord(log[i]) then return log[i] end
+  end
+end
+
+function mod:CanUndo()
+  return self:GetUndoableRecord() ~= nil
+end
+
+function mod:GetUndoConfirmationText(record)
+  local target = tostring(record[3] or "?")
+  local main = record[REC_MAIN]
+  if main and main ~= "" and main ~= target then
+    target = target.." -> "..main
+  end
+  return L["Undo this EP change?"].."\n\n"..
+         string.format(L["%s: %+d EP (%s) to %s"],
+                       date("%d.%m.%Y %H:%M", tonumber(record[1]) or 0),
+                       tonumber(record[5]) or 0,
+                       tostring(record[4] or ""), target)..
+         "\n"..L["A reversing entry will be added to the journal."]
+end
+
+function mod:UndoRecord(record)
+  if not self:CanUndoRecord(record) then return false end
+  local amount = tonumber(record[5]) or 0
+  local name = record[3]
+  local reason = tostring(record[4] or "")
+  local undoReason = L["Undo"].." "..reason
+
+  -- The EP change is logged manually below, with the original record's id.
+  local result = EPLedger:IncEPBy(name, undoReason, -amount, false, true)
+  if not result then return false end
+
+  local entry = {GetTimestamp(), "EP", name, undoReason, -amount}
+  entry[REC_ACTOR] = UnitName("player") or "?"
+  entry[REC_ID] = NewRecordId()
+  entry[REC_MAIN] = record[REC_MAIN] or EPLedger:GetMain(name) or name
+  entry[REC_OP] = "undo"
+  entry[REC_REF] = record[REC_ID]
+  table.insert(self.db.profile.log, entry)
+  BroadcastEntry(entry)
+  callbacks:Fire("LogChanged", #self.db.profile.log)
+  return true
 end
 
 function mod:UndoLastAction()
-  assert(#self.db.profile.log ~= 0)
-
-  local record = table.remove(self.db.profile.log)
-  table.insert(self.db.profile.redo, record)
-
-  local timestamp, kind, name, reason, amount = unpack(record)
-
-  if kind == "EP" then
-    EPLedger:IncEPBy(name, L["Undo"].." "..reason, -amount, false, true)
-  else
-    assert(false, "Unknown record in the log")
-  end
-
-  callbacks:Fire("LogChanged", #self.db.profile.log)
-  return true
-end
-
-function mod:CanRedo()
-  if not CanEditOfficerNote() or not GS:IsCurrentState() then
-    return false
-  end
-
-  return #self.db.profile.redo ~= 0
-end
-
-function mod:RedoLastUndo()
-  assert(#self.db.profile.redo ~= 0)
-
-  local record = table.remove(self.db.profile.redo)
-  local timestamp, kind, name, reason, amount = unpack(record)
-
-  if kind == "EP" then
-    EPLedger:IncEPBy(name, L["Redo"].." "..reason, amount, false, true)
-    table.insert(self.db.profile.log, record)
-  else
-    assert(false, "Unknown record in the log")
-  end
-
-  callbacks:Fire("LogChanged", #self.db.profile.log)
-  return true
+  local record = self:GetUndoableRecord()
+  if not record then return false end
+  return self:UndoRecord(record)
 end
 
 -- This is kept for historical reasons: see
@@ -202,7 +367,6 @@ mod.dbDefaults = {
   profile = {
     enabled = true,
     log = {},
-    redo = {},
   }
 }
 
@@ -221,14 +385,14 @@ function mod:OnEnable()
     EPLedger.db.profile.log = nil
   end
   if EPLedger.db.profile.redo then
-    self.db.profile.redo = EPLedger.db.profile.redo
     EPLedger.db.profile.redo = nil
   end
 
   -- Old saved GP and bank-item records refer to removed actions; drop them
-  -- so the EP-only log stays valid.
+  -- so the EP-only log stays valid. The old redo stack is not used anymore:
+  -- undo now creates a regular reversing journal entry.
   self.db.profile.log = KeepEPRecords(self.db.profile.log)
-  self.db.profile.redo = KeepEPRecords(self.db.profile.redo)
+  self.db.profile.redo = nil
 
   -- This is kept for historical reasons. See:
   -- http://code.google.com/p/epledger/issues/detail?id=350.

@@ -168,3 +168,25 @@ DLG:Register("EPLedger_NEW_VERSION", {
   hide_on_escape = true,
   show_while_dead = true,
 })
+
+DLG:Register("EPLedger_CONFIRM_UNDO", {
+  text = "",
+  buttons = {
+    {
+      text = _G.ACCEPT,
+      on_click = function(self, data, reason)
+        if data and data.record then
+          EPLedger:GetModule("log"):UndoRecord(data.record)
+        end
+      end,
+    },
+    {
+      text = _G.CANCEL,
+    },
+  },
+  on_show = function(self, data)
+    self.text:SetText(data and data.text or "")
+  end,
+  hide_on_escape = true,
+  show_while_dead = true,
+})
