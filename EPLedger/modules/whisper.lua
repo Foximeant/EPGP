@@ -1,22 +1,22 @@
-local mod = EPGP:NewModule("whisper", "AceEvent-3.0")
+local mod = EPLedger:NewModule("whisper", "AceEvent-3.0")
 
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 
 local senderMap = {}
 
 local SendChatMessage = _G.SendChatMessage
 if ChatThrottleLib then
   SendChatMessage = function(...)
-                      ChatThrottleLib:SendChatMessage("NORMAL", "EPGP", ...)
+                      ChatThrottleLib:SendChatMessage("NORMAL", "EPLedger", ...)
                     end
 end
 
 function mod:CHAT_MSG_WHISPER(event_name, msg, sender)
   if not UnitInRaid("player") then return end
 
-  if msg:sub(1, 12):lower() ~= 'epgp standby' then return end
+  if msg:sub(1, 16):lower() ~= 'epledger standby' then return end
 
-  local member = msg:sub(13):match("([^ ]+)")
+  local member = msg:sub(17):match("([^ ]+)")
   if member then
     -- http://lua-users.org/wiki/LuaUnicode
     local firstChar, offset = member:match("([%z\1-\127\194-\244][\128-\191]*)()")
@@ -27,14 +27,14 @@ function mod:CHAT_MSG_WHISPER(event_name, msg, sender)
 
   senderMap[member] = sender
 
-  if not EPGP:GetEPGP(member) then
+  if not EPLedger:GetEPGP(member) then
     SendChatMessage(L["%s is not eligible for EP awards"]:format(member),
                     "WHISPER", nil, sender)
-  elseif EPGP:IsMemberInAwardList(member) then
+  elseif EPLedger:IsMemberInAwardList(member) then
     SendChatMessage(L["%s is already in the award list"]:format(member),
                     "WHISPER", nil, sender)
   else
-    EPGP:SelectMember(member)
+    EPLedger:SelectMember(member)
     SendChatMessage(L["%s is added to the award list"]:format(member),
                     "WHISPER", nil, sender)
   end
@@ -52,9 +52,9 @@ local function SendNotifiesAndClearExtras(
     extras_awarded, extras_reason, extras_amount)
   local medium = AnnounceMedium()
   if medium then
-    EPGP:GetModule("announce"):AnnounceTo(
+    EPLedger:GetModule("announce"):AnnounceTo(
       medium,
-      L["If you want to be on the award list but you are not in the raid, you need to whisper me: 'epgp standby' or 'epgp standby <name>' where <name> is the toon that should receive awards"])
+      L["If you want to be on the award list but you are not in the raid, you need to whisper me: 'epledger standby' or 'epledger standby <name>' where <name> is the toon that should receive awards"])
   end
 
   if extras_awarded then
@@ -64,7 +64,7 @@ local function SendNotifiesAndClearExtras(
         SendChatMessage(L["%+d EP (%s) to %s"]:format(
                           extras_amount, extras_reason, member),
                         "WHISPER", nil, sender)
-        EPGP:DeSelectMember(member)
+        EPLedger:DeSelectMember(member)
         SendChatMessage(
           L["%s is now removed from the award list"]:format(member),
           "WHISPER", nil, sender)
@@ -82,7 +82,7 @@ mod.dbDefaults = {
 }
 
 function mod:OnInitialize()
-  self.db = EPGP.db:RegisterNamespace("whisper", mod.dbDefaults)
+  self.db = EPLedger.db:RegisterNamespace("whisper", mod.dbDefaults)
 end
 
 mod.optionsName = L["Whisper"]
@@ -97,7 +97,7 @@ mod.optionsArgs = {
     order = 10,
     type = "select",
     name = L["Announce medium"],
-    desc = L["Sets the announce medium EPGP will use to announce EPGP actions."],
+    desc = L["Sets the announce medium EPLedger will use to announce EPLedger actions."],
     values = {
       ["GUILD"] = CHAT_MSG_GUILD,
       ["CHANNEL"] = CUSTOM,
@@ -108,10 +108,10 @@ mod.optionsArgs = {
 
 function mod:OnEnable()
   self:RegisterEvent("CHAT_MSG_WHISPER")
-  EPGP.RegisterCallback(self, "MassEPAward", SendNotifiesAndClearExtras)
-  EPGP.RegisterCallback(self, "StartRecurringAward", SendNotifiesAndClearExtras)
+  EPLedger.RegisterCallback(self, "MassEPAward", SendNotifiesAndClearExtras)
+  EPLedger.RegisterCallback(self, "StartRecurringAward", SendNotifiesAndClearExtras)
 end
 
 function mod:OnDisable()
-  EPGP.UnregisterAllCallbacks(self)
+  EPLedger.UnregisterAllCallbacks(self)
 end

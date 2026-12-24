@@ -1,7 +1,7 @@
---[[ EPGP User Interface ]]--
+--[[ EPLedger User Interface ]]--
 
-local mod = EPGP:NewModule("ui")
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local mod = EPLedger:NewModule("ui")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 local GS = LibStub("LibGuildStorage-1.2")
 local DLG = LibStub("LibDialog-1.0")
 local GUI = LibStub("AceGUI-3.0")
@@ -41,9 +41,9 @@ local function ToggleOnlySideFrame(frame)
   end
 end
 
-local function CreateEPGPFrame()
-  -- EPGPFrame
-  local f = CreateFrame("Frame", "EPGPFrame", UIParent)
+local function CreateEPLedgerFrame()
+  -- EPLedgerFrame
+  local f = CreateFrame("Frame", "EPLedgerFrame", UIParent)
   f:Hide()
   f:SetToplevel(true)
   f:EnableMouse(true)
@@ -94,7 +94,7 @@ local function CreateEPGPFrame()
   t:SetWidth(250)
   t:SetHeight(16)
   t:SetPoint("TOP", f, "TOP", 3, -16)
-  t:SetText("EPGP "..EPGP.version)
+  t:SetText("EPLedger "..EPLedger.version)
 
   local cb = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   cb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -30, -8)
@@ -230,8 +230,8 @@ local function CreateTable(parent, texts, widths, justfiesH, rightPadding)
   end
 end
 
-local function CreateEPGPLogFrame()
-  local f = CreateFrame("Frame", "EPGPLogFrame", EPGPFrame)
+local function CreateEPLedgerLogFrame()
+  local f = CreateFrame("Frame", "EPLedgerLogFrame", EPLedgerFrame)
   table.insert(SIDEFRAMES, f)
 
   f:SetResizable(true)
@@ -241,7 +241,7 @@ local function CreateEPGPLogFrame()
   f:Hide()
   f:SetWidth(600)
   f:SetHeight(435)
-  f:SetPoint("TOPLEFT", EPGPFrame, "TOPRIGHT", -37, -6)
+  f:SetPoint("TOPLEFT", EPLedgerFrame, "TOPRIGHT", -37, -6)
 
   local t = f:CreateTexture(nil, "OVERLAY")
   t:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Corner")
@@ -302,11 +302,11 @@ local function CreateEPGPLogFrame()
   undo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -17, 13)
   undo:SetScript(
     "OnClick",
-    function (self, value) EPGP:GetModule("log"):UndoLastAction() end)
+    function (self, value) EPLedger:GetModule("log"):UndoLastAction() end)
   undo:SetScript(
     "OnUpdate",
     function (self)
-      if EPGP:GetModule("log"):CanUndo() then
+      if EPLedger:GetModule("log"):CanUndo() then
         self:Enable()
       else
         self:Disable()
@@ -323,11 +323,11 @@ local function CreateEPGPLogFrame()
   redo:SetPoint("RIGHT", undo, "LEFT")
   redo:SetScript(
     "OnClick",
-    function (self, value) EPGP:GetModule("log"):RedoLastUndo() end)
+    function (self, value) EPLedger:GetModule("log"):RedoLastUndo() end)
   redo:SetScript(
     "OnUpdate",
     function (self)
-      if EPGP:GetModule("log"):CanRedo() then
+      if EPLedger:GetModule("log"):CanRedo() then
         self:Enable()
       else
         self:Disable()
@@ -361,36 +361,36 @@ local function CreateEPGPLogFrame()
   local recordWidth = scrollParent:GetWidth() - 35
   local numLogRecordFrames = math.floor(
     (scrollParent:GetHeight() - 3) / recordHeight)
-  local record = scrollParent:CreateFontString("EPGPLogRecordFrame1", "OVERLAY", font)
+  local record = scrollParent:CreateFontString("EPLedgerLogRecordFrame1", "OVERLAY", font)
   record:SetHeight(recordHeight)
   record:SetWidth(recordWidth)
   record:SetNonSpaceWrap(false)
   record:SetPoint("TOPLEFT", scrollParent, "TOPLEFT", 5, -3)
   for i=2,numLogRecordFrames do
-    record = scrollParent:CreateFontString("EPGPLogRecordFrame"..i, "OVERLAY", font)
+    record = scrollParent:CreateFontString("EPLedgerLogRecordFrame"..i, "OVERLAY", font)
     record:SetHeight(recordHeight)
     record:SetWidth(recordWidth)
     record:SetNonSpaceWrap(false)
-    record:SetPoint("TOPLEFT", "EPGPLogRecordFrame"..(i-1), "BOTTOMLEFT")
+    record:SetPoint("TOPLEFT", "EPLedgerLogRecordFrame"..(i-1), "BOTTOMLEFT")
   end
 
-  local scrollBar = CreateFrame("ScrollFrame", "EPGPLogRecordScrollFrame",
+  local scrollBar = CreateFrame("ScrollFrame", "EPLedgerLogRecordScrollFrame",
                                 scrollParent, "FauxScrollFrameTemplateLight")
   scrollBar:SetWidth(scrollParent:GetWidth() - 35)
   scrollBar:SetHeight(scrollParent:GetHeight() - 10)
   scrollBar:SetPoint("TOPRIGHT", scrollParent, "TOPRIGHT", -28, -6)
 
   function LogChanged()
-    if not EPGPLogFrame:IsVisible() then
+    if not EPLedgerLogFrame:IsVisible() then
       return
     end
-    local log = EPGP:GetModule("log")
+    local log = EPLedger:GetModule("log")
     local offset = FauxScrollFrame_GetOffset(scrollBar)
     local numRecords = log:GetNumRecords()
     local numDisplayedRecords = math.min(numLogRecordFrames, numRecords - offset)
     local recordWidth = scrollParent:GetWidth() - 35
     for i=1,numLogRecordFrames do
-      local record = getglobal("EPGPLogRecordFrame"..i)
+      local record = getglobal("EPLedgerLogRecordFrame"..i)
       record:SetWidth(recordWidth)
       local logIndex = i + offset - 1
       if logIndex < numRecords then
@@ -406,17 +406,17 @@ local function CreateEPGPLogFrame()
       scrollBar, numRecords, numDisplayedRecords, recordHeight)
   end
 
-  EPGPLogFrame:SetScript("OnShow", LogChanged)
-  EPGPLogFrame:SetScript("OnSizeChanged", LogChanged)
+  EPLedgerLogFrame:SetScript("OnShow", LogChanged)
+  EPLedgerLogFrame:SetScript("OnSizeChanged", LogChanged)
   scrollBar:SetScript(
     "OnVerticalScroll",
     function(self, value)
       FauxScrollFrame_OnVerticalScroll(scrollBar, value, recordHeight, LogChanged)
     end)
-  EPGP:GetModule("log"):RegisterCallback("LogChanged", LogChanged)
+  EPLedger:GetModule("log"):RegisterCallback("LogChanged", LogChanged)
 end
 
-local function EPGPSideFrameEPDropDown_SetList(dropDown)
+local function EPLedgerSideFrameEPDropDown_SetList(dropDown)
   local list = {}
   local seen = {}
   local dungeons = {CalendarEventGetTextures(1)}
@@ -426,7 +426,7 @@ local function EPGPSideFrameEPDropDown_SetList(dropDown)
       tinsert(list, dungeons[i])
     end
   end
-  for _, reason in ipairs(EPGP.db.profile.ep_reasons or {}) do
+  for _, reason in ipairs(EPLedger.db.profile.ep_reasons or {}) do
     if type(reason) == "string" and #reason > 0 and reason ~= OTHER and not seen[reason] then
       seen[reason] = true
       tinsert(list, reason)
@@ -471,7 +471,7 @@ local function AddEPControls(frame, withRecurring)
       else
         parent.otherEditBox:ClearFocus()
       end
-      local last_award = EPGP.db.profile.last_awards[reason]
+      local last_award = EPLedger.db.profile.last_awards[reason]
       if last_award then
           parent.editBox:SetText(last_award)
       end
@@ -479,7 +479,7 @@ local function AddEPControls(frame, withRecurring)
   dropDown.button:HookScript(
     "OnMouseDown",
     function(self)
-      if not self.obj.open then EPGPSideFrameEPDropDown_SetList(self.obj) end
+      if not self.obj.open then EPLedgerSideFrameEPDropDown_SetList(self.obj) end
     end)
   dropDown.button:HookScript(
     "OnClick",
@@ -505,7 +505,7 @@ local function AddEPControls(frame, withRecurring)
     "OnTextChanged",
     function(self)
       local last_award =
-        EPGP.db.profile.last_awards[self:GetText()]
+        EPLedger.db.profile.last_awards[self:GetText()]
       if last_award then
         frame.editBox:SetText(last_award)
       end
@@ -541,7 +541,7 @@ local function AddEPControls(frame, withRecurring)
       reason = otherEditBox:GetText()
     end
     local amount = editBox:GetNumber()
-    if EPGP:CanIncEPBy(reason, amount) then
+    if EPLedger:CanIncEPBy(reason, amount) then
       self:Enable()
     else
       self:Disable()
@@ -559,7 +559,7 @@ local function AddEPControls(frame, withRecurring)
     recurring:SetScript(
       "OnUpdate",
       function (self)
-        if EPGP:RunningRecurringEP() then
+        if EPLedger:RunningRecurringEP() then
           self:Enable()
         else
           EnabledStatus(self)
@@ -601,16 +601,16 @@ local function AddEPControls(frame, withRecurring)
     timePeriod:SetPoint("RIGHT", incButton, "LEFT")
 
     function frame:UpdateTimeControls()
-      local period_mins = EPGP:RecurringEPPeriodMinutes()
+      local period_mins = EPLedger:RecurringEPPeriodMinutes()
       local fmt, val = SecondsToTimeAbbrev(period_mins * 60)
       timePeriod:SetText(fmt:format(val))
-      recurring:SetChecked(EPGP:RunningRecurringEP())
-      if period_mins == 1 or EPGP:RunningRecurringEP() then
+      recurring:SetChecked(EPLedger:RunningRecurringEP())
+      if period_mins == 1 or EPLedger:RunningRecurringEP() then
         decButton:Disable()
       else
         decButton:Enable()
       end
-      if EPGP:RunningRecurringEP() then
+      if EPLedger:RunningRecurringEP() then
         incButton:Disable()
       else
         incButton:Enable()
@@ -620,16 +620,16 @@ local function AddEPControls(frame, withRecurring)
     incButton:SetScript(
       "OnClick",
       function(self)
-        local period_mins = EPGP:RecurringEPPeriodMinutes()
-        EPGP:RecurringEPPeriodMinutes(period_mins + 1)
+        local period_mins = EPLedger:RecurringEPPeriodMinutes()
+        EPLedger:RecurringEPPeriodMinutes(period_mins + 1)
         self:GetParent():UpdateTimeControls()
       end)
 
     decButton:SetScript(
       "OnClick",
       function(self)
-        local period_mins = EPGP:RecurringEPPeriodMinutes()
-        EPGP:RecurringEPPeriodMinutes(period_mins - 1)
+        local period_mins = EPLedger:RecurringEPPeriodMinutes()
+        EPLedger:RecurringEPPeriodMinutes(period_mins - 1)
         self:GetParent():UpdateTimeControls()
       end)
 
@@ -670,14 +670,14 @@ local function AddEPControls(frame, withRecurring)
     end
 end
 
-local function CreateEPGPSideFrame(self)
-  local f = CreateFrame("Frame", "EPGPSideFrame", EPGPFrame)
+local function CreateEPLedgerSideFrame(self)
+  local f = CreateFrame("Frame", "EPLedgerSideFrame", EPLedgerFrame)
   table.insert(SIDEFRAMES, f)
 
   f:Hide()
   f:SetWidth(225)
   f:SetHeight(165)
-  f:SetPoint("TOPLEFT", EPGPFrame, "TOPRIGHT", -33, -20)
+  f:SetPoint("TOPLEFT", EPLedgerFrame, "TOPRIGHT", -33, -20)
 
   local h = f:CreateTexture(nil, "ARTWORK")
   h:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
@@ -723,7 +723,7 @@ local function CreateEPGPSideFrame(self)
             reason = epFrame.otherEditBox:GetText()
           end
           local amount = epFrame.editBox:GetNumber()
-          EPGP:IncEPBy(f.name, reason, amount)
+          EPLedger:IncEPBy(f.name, reason, amount)
         end)
     end
     self:SetHeight(epFrame:GetHeight() + 45)
@@ -731,14 +731,14 @@ local function CreateEPGPSideFrame(self)
   end)
 end
 
-local function CreateEPGPSideFrame2()
-  local f = CreateFrame("Frame", "EPGPSideFrame2", EPGPFrame)
+local function CreateEPLedgerSideFrame2()
+  local f = CreateFrame("Frame", "EPLedgerSideFrame2", EPLedgerFrame)
   table.insert(SIDEFRAMES, f)
 
   f:Hide()
   f:SetWidth(225)
   f:SetHeight(165)
-  f:SetPoint("BOTTOMLEFT", EPGPFrame, "BOTTOMRIGHT", -33, 72)
+  f:SetPoint("BOTTOMLEFT", EPLedgerFrame, "BOTTOMRIGHT", -33, 72)
 
   f:SetBackdrop(
     {
@@ -767,20 +767,20 @@ local function CreateEPGPSideFrame2()
             reason = epFrame.otherEditBox:GetText()
           end
           local amount = epFrame.editBox:GetNumber()
-          EPGP:IncMassEPBy(reason, amount)
+          EPLedger:IncMassEPBy(reason, amount)
         end)
       epFrame.recurring:SetScript(
         "OnClick",
         function(self)
-          if not EPGP:RunningRecurringEP() then
+          if not EPLedger:RunningRecurringEP() then
             local reason = epFrame.dropDown.text:GetText()
             if reason == OTHER then
               reason = epFrame.otherEditBox:GetText()
             end
             local amount = epFrame.editBox:GetNumber()
-            EPGP:StartRecurringEP(reason, amount)
+            EPLedger:StartRecurringEP(reason, amount)
           else
-            EPGP:StopRecurringEP()
+            EPLedger:StopRecurringEP()
           end
           self:GetParent():UpdateTimeControls()
         end)
@@ -789,11 +789,11 @@ local function CreateEPGPSideFrame2()
   end)
 end
 
-local function CreateEPGPFrameStandings()
+local function CreateEPLedgerFrameStandings()
   -- Make the show everyone checkbox
-  local f = CreateFrame("Frame", nil, EPGPFrame)
+  local f = CreateFrame("Frame", nil, EPLedgerFrame)
   f:SetHeight(28)
-  f:SetPoint("TOPRIGHT", EPGPFrame, "TOPRIGHT", -42, -38)
+  f:SetPoint("TOPRIGHT", EPLedgerFrame, "TOPRIGHT", -42, -38)
 
   local tr = f:CreateTexture(nil, "BACKGROUND")
   tr:SetTexture("Interface\\ClassTrainerFrame\\UI-ClassTrainer-FilterBorder")
@@ -823,12 +823,12 @@ local function CreateEPGPFrameStandings()
   cb:SetScript(
     "OnShow",
     function(self)
-      self:SetChecked(EPGP:StandingsShowEveryone())
+      self:SetChecked(EPLedger:StandingsShowEveryone())
     end)
   cb:SetScript(
     "OnClick",
     function(self)
-      EPGP:StandingsShowEveryone(not not self:GetChecked())
+      EPLedger:StandingsShowEveryone(not not self:GetChecked())
     end)
   local t = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   t:SetText(L["Show everyone"])
@@ -848,19 +848,19 @@ local function CreateEPGPFrameStandings()
   f:SetScript("OnShow", HideWhileNotInRaid)
 
   -- Make the log frame
-  CreateEPGPLogFrame()
+  CreateEPLedgerLogFrame()
 
   -- Make the side frame
-  CreateEPGPSideFrame()
+  CreateEPLedgerSideFrame()
 
   -- Make the second side frame
-  CreateEPGPSideFrame2()
+  CreateEPLedgerSideFrame2()
 
   -- Make the main frame
-  local main = CreateFrame("Frame", nil, EPGPFrame)
+  local main = CreateFrame("Frame", nil, EPLedgerFrame)
   main:SetWidth(325)
   main:SetHeight(358)
-  main:SetPoint("TOPLEFT", EPGPFrame, 19, -72)
+  main:SetPoint("TOPLEFT", EPLedgerFrame, 19, -72)
 
   local award = CreateFrame("Button", nil, main, "UIPanelButtonTemplate")
   award:SetNormalFontObject("GameFontNormalSmall")
@@ -874,7 +874,7 @@ local function CreateEPGPFrameStandings()
   award:SetScript(
     "OnClick",
     function()
-      ToggleOnlySideFrame(EPGPSideFrame2)
+      ToggleOnlySideFrame(EPLedgerSideFrame2)
     end)
 
   local log = CreateFrame("Button", nil, main, "UIPanelButtonTemplate")
@@ -888,7 +888,7 @@ local function CreateEPGPFrameStandings()
   log:SetScript(
     "OnClick",
     function(self, button, down)
-      ToggleOnlySideFrame(EPGPLogFrame)
+      ToggleOnlySideFrame(EPLedgerLogFrame)
     end)
 
   local decay = CreateFrame("Button", nil, main, "UIPanelButtonTemplate")
@@ -902,12 +902,12 @@ local function CreateEPGPFrameStandings()
   decay:SetScript(
     "OnClick",
     function(self, button, down)
-      DLG:Spawn("EPGP_DECAY_EPGP", EPGP:GetDecayPercent())
+      DLG:Spawn("EPLedger_DECAY", EPLedger:GetDecayPercent())
     end)
   decay:SetScript(
     "OnUpdate",
     function(self)
-      if EPGP:CanDecayEPGP() then
+      if EPLedger:CanDecayEPGP() then
         self:Enable()
       else
         self:Disable()
@@ -937,10 +937,10 @@ local function CreateEPGPFrameStandings()
     self:SetFormattedText(L["Next award in "] .. fmt, val)
   end
 
-  EPGP.RegisterCallback(recurringTime, "StartRecurringAward")
-  EPGP.RegisterCallback(recurringTime, "ResumeRecurringAward")
-  EPGP.RegisterCallback(recurringTime, "StopRecurringAward")
-  EPGP.RegisterCallback(recurringTime, "RecurringAwardUpdate")
+  EPLedger.RegisterCallback(recurringTime, "StartRecurringAward")
+  EPLedger.RegisterCallback(recurringTime, "ResumeRecurringAward")
+  EPLedger.RegisterCallback(recurringTime, "StopRecurringAward")
+  EPLedger.RegisterCallback(recurringTime, "RecurringAwardUpdate")
 
   -- Make the status text
   local statusText = main:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -952,11 +952,11 @@ local function CreateEPGPFrameStandings()
   function statusText:TextUpdate()
     self:SetFormattedText(
       L["Decay=%s%% Extras=%s%%"],
-      "|cFFFFFFFF"..EPGP:GetDecayPercent().."|r",
-      "|cFFFFFFFF"..EPGP:GetExtrasPercent().."|r")
+      "|cFFFFFFFF"..EPLedger:GetDecayPercent().."|r",
+      "|cFFFFFFFF"..EPLedger:GetExtrasPercent().."|r")
   end
-  EPGP.RegisterCallback(statusText, "DecayPercentChanged", "TextUpdate")
-  EPGP.RegisterCallback(statusText, "ExtrasPercentChanged", "TextUpdate")
+  EPLedger.RegisterCallback(statusText, "DecayPercentChanged", "TextUpdate")
+  EPLedger.RegisterCallback(statusText, "ExtrasPercentChanged", "TextUpdate")
 
   -- Make the mode text
   local modeText = main:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -973,7 +973,7 @@ local function CreateEPGPFrameStandings()
       mode = "|cFF00FF00"..GUILD.."|r"
     end
     self:SetFormattedText("%s (%s)", mode,
-                          "|cFFFFFFFF"..EPGP:GetNumMembersInAwardList().."|r")
+                          "|cFFFFFFFF"..EPLedger:GetNumMembersInAwardList().."|r")
   end
 
   -- Make the table frame
@@ -999,7 +999,7 @@ local function CreateEPGPFrameStandings()
   -- Make the scrollbar
   local rowFrame = tabl.rowFrame
   rowFrame.needUpdate = true
-  local scrollBar = CreateFrame("ScrollFrame", "EPGPScrollFrame",
+  local scrollBar = CreateFrame("ScrollFrame", "EPLedgerScrollFrame",
                                 rowFrame, "FauxScrollFrameTemplateLight")
   scrollBar:SetWidth(rowFrame:GetWidth())
   scrollBar:SetPoint("TOPRIGHT", rowFrame, "TOPRIGHT", 0, -2)
@@ -1020,17 +1020,17 @@ local function CreateEPGPFrameStandings()
       function(self, value)
         if IsModifiedClick("QUESTWATCHTOGGLE") then
           if self.check:IsShown() then
-            EPGP:DeSelectMember(self.name)
+            EPLedger:DeSelectMember(self.name)
           else
-            EPGP:SelectMember(self.name)
+            EPLedger:SelectMember(self.name)
           end
         else
-          if EPGPSideFrame.name ~= self.name then
+          if EPLedgerSideFrame.name ~= self.name then
             self:LockHighlight()
-            EPGPSideFrame:Hide()
-            EPGPSideFrame.name = self.name
+            EPLedgerSideFrame:Hide()
+            EPLedgerSideFrame.name = self.name
           end
-          ToggleOnlySideFrame(EPGPSideFrame)
+          ToggleOnlySideFrame(EPLedgerSideFrame)
         end
       end)
 
@@ -1039,10 +1039,10 @@ local function CreateEPGPFrameStandings()
       function(self)
         GameTooltip_SetDefaultAnchor(GameTooltip, self)
         GameTooltip:AddLine(GS:GetRank(self.name))
-        if EPGP:GetNumAlts(self.name) > 0 then
+        if EPLedger:GetNumAlts(self.name) > 0 then
           GameTooltip:AddLine("\n"..L["Alts"])
-          for i=1,EPGP:GetNumAlts(self.name) do
-            GameTooltip:AddLine(EPGP:GetAlt(self.name, i), 1, 1, 1)
+          for i=1,EPLedger:GetNumAlts(self.name) do
+            GameTooltip:AddLine(EPLedger:GetAlt(self.name, i), 1, 1, 1)
           end
         end
         GameTooltip:ClearAllPoints()
@@ -1054,35 +1054,35 @@ local function CreateEPGPFrameStandings()
 
   -- Hook up the headers
   tabl.headers[1]:SetScript(
-    "OnClick", function(self) EPGP:StandingsSort("NAME") end)
+    "OnClick", function(self) EPLedger:StandingsSort("NAME") end)
   tabl.headers[2]:SetScript(
-    "OnClick", function(self) EPGP:StandingsSort("EP") end)
+    "OnClick", function(self) EPLedger:StandingsSort("EP") end)
 
   -- Install the update function on rowFrame.
   local function UpdateStandings()
     if not rowFrame.needUpdate then return end
     modeText:TextUpdate()
 
-    local offset = FauxScrollFrame_GetOffset(EPGPScrollFrame)
-    local numMembers = EPGP:GetNumMembers()
+    local offset = FauxScrollFrame_GetOffset(EPLedgerScrollFrame)
+    local numMembers = EPLedger:GetNumMembers()
     local numDisplayedMembers = math.min(#rowFrame.rows, numMembers - offset)
     for i=1,#rowFrame.rows do
       local row = rowFrame.rows[i]
       local j = i + offset
       if j <= numMembers then
-        row.name = EPGP:GetMember(j)
+        row.name = EPLedger:GetMember(j)
         row.cells[1]:SetText(row.name)
-        local c = RAID_CLASS_COLORS[EPGP:GetClass(row.name)]
+        local c = RAID_CLASS_COLORS[EPLedger:GetClass(row.name)]
         row.cells[1]:SetTextColor(c.r, c.g, c.b)
-        local ep = EPGP:GetEPGP(row.name)
+        local ep = EPLedger:GetEPGP(row.name)
         row.cells[2]:SetText(ep)
         row.check:Hide()
-        if UnitInRaid("player") and EPGP:StandingsShowEveryone() then
-          if EPGP:IsMemberInAwardList(row.name) then
+        if UnitInRaid("player") and EPLedger:StandingsShowEveryone() then
+          if EPLedger:IsMemberInAwardList(row.name) then
             row.check:Show()
           end
-        elseif EPGP:IsAnyMemberInExtrasList() then
-          if EPGP:IsMemberInAwardList(row.name) then
+        elseif EPLedger:IsAnyMemberInExtrasList() then
+          if EPLedger:IsMemberInAwardList(row.name) then
             row.check:Show()
           end
         end
@@ -1091,17 +1091,17 @@ local function CreateEPGPFrameStandings()
         row:Hide()
       end
       -- Fix the highlighting of the rows
-      if row.name == EPGPSideFrame.name then
+      if row.name == EPLedgerSideFrame.name then
         row:LockHighlight()
       else
         row:UnlockHighlight()
       end
     end
 
-    FauxScrollFrame_Update(EPGPScrollFrame, numMembers, numDisplayedMembers,
+    FauxScrollFrame_Update(EPLedgerScrollFrame, numMembers, numDisplayedMembers,
                            rowFrame.rowHeight, nil, nil, nil, nil,
                            nil, nil, true)
-    EPGPSideFrame:SetScript(
+    EPLedgerSideFrame:SetScript(
       "OnHide",
       function(self)
         self.name = nil
@@ -1112,7 +1112,7 @@ local function CreateEPGPFrameStandings()
   end
 
   rowFrame:SetScript("OnUpdate", UpdateStandings)
-  EPGP.RegisterCallback(rowFrame, "StandingsChanged",
+  EPLedger.RegisterCallback(rowFrame, "StandingsChanged",
                         function() rowFrame.needUpdate = true end)
   rowFrame:SetScript("OnShow", UpdateStandings)
   scrollBar:SetScript(
@@ -1125,11 +1125,11 @@ local function CreateEPGPFrameStandings()
 end
 
 function mod:OnEnable()
-  if not EPGPFrame then
-    CreateEPGPFrame()
-    CreateEPGPFrameStandings()
+  if not EPLedgerFrame then
+    CreateEPLedgerFrame()
+    CreateEPLedgerFrameStandings()
   end
 
-  HideUIPanel(EPGPFrame)
-  EPGPFrame:SetScript("OnShow", GuildRoster)
+  HideUIPanel(EPLedgerFrame)
+  EPLedgerFrame:SetScript("OnShow", GuildRoster)
 end

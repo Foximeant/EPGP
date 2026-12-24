@@ -1,12 +1,12 @@
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 local DLG = LibStub("LibDialog-1.0")
 
-DLG:Register("EPGP_DECAY_EPGP", {
+DLG:Register("EPLedger_DECAY", {
   buttons = {
     {
       text = _G.ACCEPT,
       on_click = function(self, data, reason)
-        EPGP:DecayEPGP()
+        EPLedger:DecayEPGP()
       end,
     },
     {
@@ -17,7 +17,7 @@ DLG:Register("EPGP_DECAY_EPGP", {
     self.text:SetFormattedText(L["Decay EP by %d%%?"], data)
   end,
   on_update = function(self, elapsed)
-    if EPGP:CanDecayEPGP() then
+    if EPLedger:CanDecayEPGP() then
       self.buttons[1]:Enable()
     else
       self.buttons[1]:Disable()
@@ -27,13 +27,13 @@ DLG:Register("EPGP_DECAY_EPGP", {
   show_while_dead = true,
 })
 
-DLG:Register("EPGP_RESET_EPGP", {
+DLG:Register("EPLedger_RESET", {
   text = L["Reset all main toons' EP to 0?"],
   buttons = {
     {
       text = _G.ACCEPT,
       on_click = function(self, data, reason)
-        EPGP:ResetEPGP()
+        EPLedger:ResetEPGP()
       end,
     },
     {
@@ -41,7 +41,7 @@ DLG:Register("EPGP_RESET_EPGP", {
     },
   },
   on_update = function(self, elapsed)
-    if EPGP:CanResetEPGP() then
+    if EPLedger:CanResetEPGP() then
       self.buttons[1]:Enable()
     else
       self.buttons[1]:Disable()
@@ -51,13 +51,13 @@ DLG:Register("EPGP_RESET_EPGP", {
   show_while_dead = true,
 })
 
-DLG:Register("EPGP_BOSS_DEAD", {
+DLG:Register("EPLedger_BOSS_DEAD", {
   buttons = {
     {
       text = _G.ACCEPT,
       on_click = function(self, data, reason)
         local ep = tonumber(self.editboxes[1]:GetText())
-        EPGP:IncMassEPBy(data, ep)
+        EPLedger:IncMassEPBy(data, ep)
       end,
     },
     {
@@ -80,7 +80,7 @@ DLG:Register("EPGP_BOSS_DEAD", {
   end,
   on_update = function(self, elapsed)
     local ep = tonumber(self.editboxes[1]:GetText())
-    if EPGP:CanIncEPBy(self.data, ep) then
+    if EPLedger:CanIncEPBy(self.data, ep) then
       self.buttons[1]:Enable()
     else
       self.buttons[1]:Disable()
@@ -89,13 +89,13 @@ DLG:Register("EPGP_BOSS_DEAD", {
   show_while_dead = true,
 })
 
-DLG:Register("EPGP_BOSS_ATTEMPT", {
+DLG:Register("EPLedger_BOSS_ATTEMPT", {
   buttons = {
     {
       text = _G.ACCEPT,
       on_click = function(self, data, reason)
         local ep = tonumber(self.editboxes[1]:GetText())
-        EPGP:IncMassEPBy(data .. " (attempt)", ep)
+        EPLedger:IncMassEPBy(data .. " (attempt)", ep)
       end,
     },
     {
@@ -124,7 +124,7 @@ DLG:Register("EPGP_BOSS_ATTEMPT", {
   end,
   on_update = function(self, elapsed)
     local ep = tonumber(self.editboxes[1]:GetText())
-    if EPGP:CanIncEPBy(self.data, ep) then
+    if EPLedger:CanIncEPBy(self.data, ep) then
       self.buttons[1]:Enable()
     else
       self.buttons[1]:Disable()
@@ -133,22 +133,22 @@ DLG:Register("EPGP_BOSS_ATTEMPT", {
   show_while_dead = true,
 })
 
-DLG:Register("EPGP_LOOTMASTER_ASK_TRACKING", {
-  text = "You are the Loot Master, would you like to use EPGP Lootmaster to distribute loot?\r\n\r\n(You will be asked again next time. Use the configuration panel to change this behaviour)",
+DLG:Register("EPLedger_LOOTMASTER_ASK_TRACKING", {
+  text = "You are the Loot Master, would you like to use EPLedger Lootmaster to distribute loot?\r\n\r\n(You will be asked again next time. Use the configuration panel to change this behaviour)",
   icon = [[Interface\DialogFrame\UI-Dialog-Icon-AlertNew]],
   buttons = {
     {
       text = _G.YES,
       on_click = function(self)
-        EPGP:GetModule("lootmaster"):EnableTracking()
-        EPGP:Print('You have enabled loot tracking for this raid')
+        EPLedger:GetModule("lootmaster"):EnableTracking()
+        EPLedger:Print('You have enabled loot tracking for this raid')
       end,
     },
     {
       text = _G.NO,
       on_click = function(self)
-        EPGP:GetModule("lootmaster"):DisableTracking()
-        EPGP:Print('You have disabled loot tracking for this raid')
+        EPLedger:GetModule("lootmaster"):DisableTracking()
+        EPLedger:Print('You have disabled loot tracking for this raid')
       end,
     },
   },
@@ -156,8 +156,8 @@ DLG:Register("EPGP_LOOTMASTER_ASK_TRACKING", {
   show_while_dead = true,
 })
 
-DLG:Register("EPGP_NEW_VERSION", {
-  text = "|cFFFFFF00EPGP " .. EPGP.version .. "|r\n" ..
+DLG:Register("EPLedger_NEW_VERSION", {
+  text = "|cFFFFFF00EPLedger " .. EPLedger.version .. "|r\n" ..
     L["EP-only version: GP and PR systems have been removed."],
   icon = [[Interface\DialogFrame\UI-Dialog-Icon-AlertNew]],
   buttons = {

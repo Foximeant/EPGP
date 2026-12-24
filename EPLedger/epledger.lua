@@ -51,7 +51,7 @@
 -- (GetDecayPercent()).
 --
 -- CanIncEPBy(reason, amount): Return true reason and amount are
--- reasonable values for IncEPBy and the caller can change EPGP.
+-- reasonable values for IncEPBy and the caller can change EPLedger.
 --
 -- IncEPBy(name, reason, amount): Increases the EP of member <name> by
 -- <amount>. Returns the member's main character name.
@@ -114,14 +114,14 @@
 
 local Debug = LibStub("LibDebug-1.0")
 Debug:EnableDebugging()
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 local GS = LibStub("LibGuildStorage-1.2")
 local DLG = LibStub("LibDialog-1.0")
 
-EPGP = LibStub("AceAddon-3.0"):NewAddon(
-  "EPGP", "AceEvent-3.0", "AceConsole-3.0")
-local EPGP = EPGP
-EPGP:SetDefaultModuleState(false)
+EPLedger = LibStub("AceAddon-3.0"):NewAddon(
+  "EPLedger", "AceEvent-3.0", "AceConsole-3.0")
+local EPLedger = EPLedger
+EPLedger:SetDefaultModuleState(false)
 local modulePrototype = {
   IsDisabled = function (self, i) return not self:IsEnabled() end,
   SetEnabled = function (self, i, v)
@@ -137,19 +137,19 @@ local modulePrototype = {
   GetDBVar = function (self, i) return self.db.profile[i[#i]] end,
   SetDBVar = function (self, i, v) self.db.profile[i[#i]] = v end,
 }
-EPGP:SetDefaultModulePrototype(modulePrototype)
+EPLedger:SetDefaultModulePrototype(modulePrototype)
 
-local version = GetAddOnMetadata('EPGP', 'Version')
+local version = GetAddOnMetadata('EPLedger', 'Version')
 if not version or #version == 0 then
   version = "(development)"
 end
-EPGP.version = version
+EPLedger.version = version
 
 local CallbackHandler = LibStub("CallbackHandler-1.0")
-if not EPGP.callbacks then
-  EPGP.callbacks = CallbackHandler:New(EPGP)
+if not EPLedger.callbacks then
+  EPLedger.callbacks = CallbackHandler:New(EPLedger)
 end
-local callbacks = EPGP.callbacks
+local callbacks = EPLedger.callbacks
 
 local ep_data = {}
 local main_data = {}
@@ -159,15 +159,15 @@ local standings = {}
 local selected = {}
 selected._count = 0  -- This is safe since _ is not allowed in names
 
--- for compatibility with release of EPGP Lootmaster; remove after new LM is pushed
-function EPGP:UnitInRaid(name)
+-- for compatibility with release of EPLedger Lootmaster; remove after new LM is pushed
+function EPLedger:UnitInRaid(name)
   return UnitInRaid(name)
 end
 
 -- Officer notes store EP only. The old "EP,GP" format is still read so
 -- existing guild notes keep working; the GP half is ignored and the note
 -- is rewritten in the new format on the next EP change.
-function EPGP:DecodeNote(note)
+function EPLedger:DecodeNote(note)
   if note then
     if note == "" then
       return 0
@@ -185,7 +185,7 @@ local function EncodeNote(ep)
   return string.format("%d", math.max(ep, 0))
 end
 
-local function AddEPGP(name, ep)
+local function AddEPLedger(name, ep)
   local total_ep = ep_data[name]
   assert(total_ep ~= nil,
          string.format("%s is not a main!", tostring(name)))
@@ -224,8 +224,8 @@ local comparators = {
            return a < b
          end,
   EP = function(a, b)
-         local a_ep = EPGP:GetEPGP(a)
-         local b_ep = EPGP:GetEPGP(b)
+         local a_ep = EPLedger:GetEPGP(a)
+         local b_ep = EPLedger:GetEPGP(b)
 
          return a_ep > b_ep
        end,
@@ -241,7 +241,7 @@ end
 
 local function OutsidersChanged()
   Debug("outsider changed")
-  GS:SetOutsidersEnabled(EPGP.db.profile.outsiders == 1)
+  GS:SetOutsidersEnabled(EPLedger.db.profile.outsiders == 1)
 end
 
 local function RefreshStandings(order, showEveryone)
@@ -273,7 +273,7 @@ local function RefreshStandings(order, showEveryone)
   -- those modes no longer exist, so fall back to EP.
   if not comparators[order] then
     order = "EP"
-    EPGP.db.profile.sort_order = order
+    EPLedger.db.profile.sort_order = order
   end
   table.sort(standings, comparators[order])
 end
@@ -307,11 +307,11 @@ local function ParseGuildNote(callback, name, note)
   -- Delete current state about this toon.
   DeleteState(name)
 
-  local ep = EPGP:DecodeNote(note)
+  local ep = EPLedger:DecodeNote(note)
   if ep then
     ep_data[name] = ep
   else
-    local main_ep = EPGP:DecodeNote(GS:GetNote(note))
+    local main_ep = EPLedger:DecodeNote(GS:GetNote(note))
     if not main_ep then
       -- This member does not point to a valid main, ignore it.
       ignored[name] = note
@@ -326,10 +326,10 @@ local function ParseGuildNote(callback, name, note)
     end
   end
   DestroyStandings()
-  GS:SetOutsidersEnabled(EPGP.db.profile.outsiders == 1)
+  GS:SetOutsidersEnabled(EPLedger.db.profile.outsiders == 1)
 end
 
-function EPGP:IsRLorML()
+function EPLedger:IsRLorML()
   if UnitInRaid("player") then
     local loot_method, ml_party_id, ml_raid_id = GetLootMethod()
     if loot_method == "master" and ml_party_id == 0 then return true end
@@ -338,7 +338,7 @@ function EPGP:IsRLorML()
   return false
 end
 
-function EPGP:StandingsSort(order)
+function EPLedger:StandingsSort(order)
   if not order then
     return self.db.profile.sort_order
   end
@@ -349,7 +349,7 @@ function EPGP:StandingsSort(order)
   DestroyStandings()
 end
 
-function EPGP:StandingsShowEveryone(val)
+function EPLedger:StandingsShowEveryone(val)
   if val == nil then
     return self.db.profile.show_everyone
   end
@@ -358,7 +358,7 @@ function EPGP:StandingsShowEveryone(val)
   DestroyStandings()
 end
 
-function EPGP:GetNumMembers()
+function EPLedger:GetNumMembers()
   if #standings == 0 then
     RefreshStandings(self.db.profile.sort_order, self.db.profile.show_everyone)
   end
@@ -366,7 +366,7 @@ function EPGP:GetNumMembers()
   return #standings
 end
 
-function EPGP:GetMember(i)
+function EPLedger:GetMember(i)
   if #standings == 0 then
     RefreshStandings(self.db.profile.sort_order, self.db.profile.show_everyone)
   end
@@ -374,7 +374,7 @@ function EPGP:GetMember(i)
   return standings[i]
 end
 
-function EPGP:GetNumAlts(name)
+function EPLedger:GetNumAlts(name)
   local alts = alt_data[name]
   if not alts then
     return 0
@@ -383,11 +383,11 @@ function EPGP:GetNumAlts(name)
   end
 end
 
-function EPGP:GetAlt(name, i)
+function EPLedger:GetAlt(name, i)
   return alt_data[name][i]
 end
 
-function EPGP:SelectMember(name)
+function EPLedger:SelectMember(name)
   if UnitInRaid("player") then
     -- Only allow selecting members that are not in raid when in raid.
     if UnitInRaid(name) then
@@ -400,7 +400,7 @@ function EPGP:SelectMember(name)
   return true
 end
 
-function EPGP:DeSelectMember(name)
+function EPLedger:DeSelectMember(name)
   if UnitInRaid("player") then
     -- Only allow deselecting members that are not in raid when in raid.
     if UnitInRaid(name) then
@@ -416,7 +416,7 @@ function EPGP:DeSelectMember(name)
   return true
 end
 
-function EPGP:GetNumMembersInAwardList()
+function EPLedger:GetNumMembersInAwardList()
   if UnitInRaid("player") then
     return GetNumGroupMembers() + selected._count
   else
@@ -428,7 +428,7 @@ function EPGP:GetNumMembersInAwardList()
   end
 end
 
-function EPGP:IsMemberInAwardList(name)
+function EPLedger:IsMemberInAwardList(name)
   if UnitInRaid("player") then
     -- If we are in raid the member is in the award list if it is in
     -- the raid or the selected list.
@@ -443,20 +443,20 @@ function EPGP:IsMemberInAwardList(name)
   end
 end
 
-function EPGP:IsMemberInExtrasList(name)
+function EPLedger:IsMemberInExtrasList(name)
   return UnitInRaid("player") and selected[name]
 end
 
-function EPGP:IsAnyMemberInExtrasList()
+function EPLedger:IsAnyMemberInExtrasList()
   return selected._count ~= 0
 end
 
-function EPGP:CanResetEPGP()
+function EPLedger:CanResetEPGP()
   return CanEditOfficerNote() and GS:IsCurrentState()
 end
 
-function EPGP:ResetEPGP()
-  assert(EPGP:CanResetEPGP())
+function EPLedger:ResetEPGP()
+  assert(EPLedger:CanResetEPGP())
 
   local zero_note = EncodeNote(0)
   for name,_ in pairs(ep_data) do
@@ -470,15 +470,15 @@ function EPGP:ResetEPGP()
   callbacks:Fire("EPGPReset")
 end
 
-function EPGP:CanDecayEPGP()
+function EPLedger:CanDecayEPGP()
   if not CanEditOfficerNote() or self.db.profile.decay_p == 0 or not GS:IsCurrentState() then
     return false
   end
   return true
 end
 
-function EPGP:DecayEPGP()
-  assert(EPGP:CanDecayEPGP())
+function EPLedger:DecayEPGP()
+  assert(EPLedger:CanDecayEPGP())
 
   local decay = self.db.profile.decay_p  * 0.01
   local reason = string.format("Decay %d%%", self.db.profile.decay_p)
@@ -486,7 +486,7 @@ function EPGP:DecayEPGP()
     local ep, _, main = self:GetEPGP(name)
     assert(main == nil, "Corrupt alt data!")
     local decay_ep = math.ceil(ep * decay)
-    decay_ep = AddEPGP(name, -decay_ep)
+    decay_ep = AddEPLedger(name, -decay_ep)
     if decay_ep ~= 0 then
       callbacks:Fire("EPAward", name, reason, decay_ep, true)
     end
@@ -494,7 +494,7 @@ function EPGP:DecayEPGP()
   callbacks:Fire("Decay", self.db.profile.decay_p)
 end
 
-function EPGP:GetEPGP(name)
+function EPLedger:GetEPGP(name)
   local main = main_data[name]
   if main then
     name = main
@@ -504,11 +504,11 @@ function EPGP:GetEPGP(name)
   end
 end
 
-function EPGP:GetClass(name)
+function EPLedger:GetClass(name)
   return GS:GetClass(name)
 end
 
-function EPGP:CanIncEPBy(reason, amount)
+function EPLedger:CanIncEPBy(reason, amount)
   if not CanEditOfficerNote() or not GS:IsCurrentState() then
     return false
   end
@@ -524,10 +524,10 @@ function EPGP:CanIncEPBy(reason, amount)
   return true
 end
 
-function EPGP:IncEPBy(name, reason, amount, mass, undo)
+function EPLedger:IncEPBy(name, reason, amount, mass, undo)
   -- When we do mass EP or decay we know what we are doing even though
   -- CanIncEPBy returns false
-  assert(EPGP:CanIncEPBy(reason, amount) or mass or undo)
+  assert(EPLedger:CanIncEPBy(reason, amount) or mass or undo)
   assert(type(name) == "string")
 
   local ep, _, main = self:GetEPGP(name)
@@ -535,7 +535,7 @@ function EPGP:IncEPBy(name, reason, amount, mass, undo)
     self:Print(L["Ignoring EP change for unknown member %s"]:format(name))
     return
   end
-  amount = AddEPGP(main or name, amount)
+  amount = AddEPLedger(main or name, amount)
   if amount then
     callbacks:Fire("EPAward", name, reason, amount, mass, undo)
   end
@@ -543,41 +543,41 @@ function EPGP:IncEPBy(name, reason, amount, mass, undo)
   return main or name
 end
 
-function EPGP:GetDecayPercent()
+function EPLedger:GetDecayPercent()
   return self.db.profile.decay_p
 end
 
-function EPGP:GetExtrasPercent()
+function EPLedger:GetExtrasPercent()
   return self.db.profile.extras_p
 end
 
-function EPGP:GetMain(name)
+function EPLedger:GetMain(name)
   return main_data[name] or name
 end
 
-function EPGP:IncMassEPBy(reason, amount)
+function EPLedger:IncMassEPBy(reason, amount)
   local awarded = {}
   local extras_awarded = {}
   local extras_amount = math.floor(self.db.profile.extras_p * 0.01 * amount)
   local extras_reason = reason .. " - " .. L["Standby"]
 
-  for i=1,EPGP:GetNumMembers() do
-    local name = EPGP:GetMember(i)
-    if EPGP:IsMemberInAwardList(name) then
-      -- EPGP:GetMain() will return the input name if it doesn't find a main,
+  for i=1,EPLedger:GetNumMembers() do
+    local name = EPLedger:GetMember(i)
+    if EPLedger:IsMemberInAwardList(name) then
+      -- EPLedger:GetMain() will return the input name if it doesn't find a main,
       -- so we can't use it to validate that this actually is a character who
       -- can recieve EP.
       --
-      -- EPGP:GetEPGP() returns nil for ep if it can't find a valid
+      -- EPLedger:GetEPGP() returns nil for ep if it can't find a valid
       -- member based on the name however.
-      local ep, _, main = EPGP:GetEPGP(name)
+      local ep, _, main = EPLedger:GetEPGP(name)
       local main = main or name
       if ep and not awarded[main] and not extras_awarded[main] then
-        if EPGP:IsMemberInExtrasList(name) then
-          EPGP:IncEPBy(name, extras_reason, extras_amount, true)
+        if EPLedger:IsMemberInExtrasList(name) then
+          EPLedger:IncEPBy(name, extras_reason, extras_amount, true)
           extras_awarded[name] = true
         else
-          EPGP:IncEPBy(name, reason, amount, true)
+          EPLedger:IncEPBy(name, reason, amount, true)
           awarded[name] = true
         end
       end
@@ -593,18 +593,18 @@ function EPGP:IncMassEPBy(reason, amount)
   end
 end
 
-function EPGP:ReportErrors(outputFunc)
+function EPLedger:ReportErrors(outputFunc)
   for name, note in pairs(ignored) do
     outputFunc(L["Invalid officer note [%s] for %s (ignored)"]:format(
                  note, name))
   end
 end
 
-function EPGP:OnInitialize()
+function EPLedger:OnInitialize()
   -- Setup the DB. The DB will NOT be ready until after OnEnable is
-  -- called on EPGP. We do not call OnEnable on modules until after
+  -- called on EPLedger. We do not call OnEnable on modules until after
   -- the DB is ready to use.
-  self.db = LibStub("AceDB-3.0"):New("EPGP_DB")
+  self.db = LibStub("AceDB-3.0"):New("EPLedger_DB")
 
   local defaults = {
     profile = {
@@ -628,7 +628,7 @@ function EPGP:OnInitialize()
   -- * module.optionsDesc: The description for this options group [short]
   -- * module.optionsArgs: The definition of this option group
   --
-  -- In addition to the above EPGP will add an Enable checkbox for
+  -- In addition to the above EPLedger will add an Enable checkbox for
   -- this module. It is also guaranteed that the name of the node this
   -- group will be in, is the same as the name of the module. This
   -- means you can get the name of the module from the info table
@@ -637,13 +637,13 @@ function EPGP:OnInitialize()
   self:SetupOptions()
 
   -- New version note.
-  if self.db.global.last_version ~= EPGP.version then
-    self.db.global.last_version = EPGP.version
-    DLG:Spawn("EPGP_NEW_VERSION")
+  if self.db.global.last_version ~= EPLedger.version then
+    self.db.global.last_version = EPLedger.version
+    DLG:Spawn("EPLedger_NEW_VERSION")
   end
 end
 
-function EPGP:GROUP_ROSTER_UPDATE()
+function EPLedger:GROUP_ROSTER_UPDATE()
   if UnitInRaid("player") then
     -- If we are in a raid, make sure no member of the raid is
     -- selected
@@ -668,10 +668,10 @@ function EPGP:GROUP_ROSTER_UPDATE()
 end
 
 local initialized = false
-function EPGP:GUILD_ROSTER_UPDATE()
+function EPLedger:GUILD_ROSTER_UPDATE()
   if not IsInGuild() then
     Debug("Not in guild, disabling modules")
-    for name, module in EPGP:IterateModules() do
+    for name, module in EPLedger:IterateModules() do
       module:Disable()
     end
   else
@@ -686,24 +686,24 @@ function EPGP:GUILD_ROSTER_UPDATE()
       if not initialized then
         initialized = true
         -- Enable all modules that are supposed to be enabled
-        for name, module in EPGP:IterateModules() do
+        for name, module in EPLedger:IterateModules() do
           if not module.db or module.db.profile.enabled or not module.dbDefaults then
             Debug("Enabling module (startup): %s", name)
             module:Enable()
           end
         end
         -- Check if we have a recurring award we can resume
-        if EPGP:CanResumeRecurringEP() then
-          EPGP:ResumeRecurringEP()
+        if EPLedger:CanResumeRecurringEP() then
+          EPLedger:ResumeRecurringEP()
         else
-          EPGP:CancelRecurringEP()
+          EPLedger:CancelRecurringEP()
         end
       end
     end
   end
 end
 
-function EPGP:LogBonusLootRoll(player, coinsLeft, reward)
+function EPLedger:LogBonusLootRoll(player, coinsLeft, reward)
   local weekday, month, day, year = CalendarGetDate()
   local hour, minute = GetGameTime()
   local timestamp = string.format("%04d-%02d-%02d %02d:%02d:00", year, month, day, hour, minute)
@@ -717,7 +717,7 @@ function EPGP:LogBonusLootRoll(player, coinsLeft, reward)
   table.insert(self.db.profile.bonus_loot_log, entry)
 end
 
-function EPGP:PrintCoinLog(num, show_gold)
+function EPLedger:PrintCoinLog(num, show_gold)
   DEFAULT_CHAT_FRAME:AddMessage("Recent coin rewards:")
   local to_show = {}
   for i = #self.db.profile.bonus_loot_log, 1, -1 do
@@ -735,20 +735,20 @@ function EPGP:PrintCoinLog(num, show_gold)
 end
 
 local UpdateFrame = nil
-function EPGP:OnEnable()
+function EPLedger:OnEnable()
   GS.RegisterCallback(self, "GuildNoteChanged", ParseGuildNote)
   GS.RegisterCallback(self, "GuildNoteDeleted", HandleDeletedGuildNote)
 
-  EPGP.RegisterCallback(self, "OutsidersChanged", OutsidersChanged)
+  EPLedger.RegisterCallback(self, "OutsidersChanged", OutsidersChanged)
 
   UpdateFrame = UpdateFrame or CreateFrame("Frame")
   UpdateFrame:SetScript("OnUpdate", nil)
 
   local function UpdateFrameOnUpdate(self, elapsed)
     self:SetScript("OnUpdate", nil)
-    if self.GroupRosterUpdated then EPGP:GROUP_ROSTER_UPDATE() end
+    if self.GroupRosterUpdated then EPLedger:GROUP_ROSTER_UPDATE() end
     self.GroupRosterUpdated = nil
-    if self.GuildRosterUpdated then EPGP:GUILD_ROSTER_UPDATE() end
+    if self.GuildRosterUpdated then EPLedger:GUILD_ROSTER_UPDATE() end
     self.GuildRosterUpdated = nil
   end
 

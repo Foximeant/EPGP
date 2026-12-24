@@ -1,13 +1,13 @@
-local mod = EPGP:NewModule("announce")
+local mod = EPLedger:NewModule("announce")
 local AC = LibStub("AceComm-3.0")
 
 local Debug = LibStub("LibDebug-1.0")
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 
 local SendChatMessage = _G.SendChatMessage
 if ChatThrottleLib then
   SendChatMessage = function(...)
-                      ChatThrottleLib:SendChatMessage("NORMAL", "EPGP", ...)
+                      ChatThrottleLib:SendChatMessage("NORMAL", "EPLedger", ...)
                     end
 end
 
@@ -22,11 +22,11 @@ function mod:AnnounceTo(medium, fmt, ...)
   end
 
   local msg = string.format(fmt, ...)
-  local str = "EPGP:"
+  local str = "EPLedger:"
   for _,s in pairs({strsplit(" ", msg)}) do
     if #str + #s >= 250 then
       SendChatMessage(str, medium, nil, channel)
-      str = "EPGP:"
+      str = "EPLedger:"
     end
     str = str .. " " .. s
   end
@@ -99,7 +99,7 @@ function mod:LootEpics(event_name, loot)
     local _, _, itemRarity, ilvl = GetItemInfo(itemLink)
     if itemRarity and itemRarity >= ITEM_QUALITY_EPIC then
       mod:AnnounceTo("RAID", "%s (ilvl %d)", itemLink, ilvl or 1)
-      AC:SendCommMessage("EPGPCORPSELOOT", tostring(itemLink), "RAID", nil, "ALERT")
+      AC:SendCommMessage("EPLedgerCORPSELOOT", tostring(itemLink), "RAID", nil, "ALERT")
     end
   end
 end
@@ -130,22 +130,22 @@ mod.dbDefaults = {
 }
 
 function mod:OnInitialize()
-  self.db = EPGP.db:RegisterNamespace("announce", mod.dbDefaults)
+  self.db = EPLedger.db:RegisterNamespace("announce", mod.dbDefaults)
 end
 
 mod.optionsName = L["Announce"]
-mod.optionsDesc = L["Announcement of EPGP actions"]
+mod.optionsDesc = L["Announcement of EPLedger actions"]
 mod.optionsArgs = {
   help = {
     order = 1,
     type = "description",
-    name = L["Announces EPGP actions to the specified medium."],
+    name = L["Announces EPLedger actions to the specified medium."],
   },
   medium = {
     order = 10,
     type = "select",
     name = L["Announce medium"],
-    desc = L["Sets the announce medium EPGP will use to announce EPGP actions."],
+    desc = L["Sets the announce medium EPLedger will use to announce EPLedger actions."],
     values = {
       ["GUILD"] = CHAT_MSG_GUILD,
       ["OFFICER"] = CHAT_MSG_OFFICER,
@@ -158,7 +158,7 @@ mod.optionsArgs = {
     order = 11,
     type = "input",
     name = L["Custom announce channel name"],
-    desc = L["Sets the custom announce channel name used to announce EPGP actions."],
+    desc = L["Sets the custom announce channel name used to announce EPLedger actions."],
     disabled = function(i) return mod.db.profile.medium ~= "CHANNEL" end,
   },
   events = {
@@ -168,11 +168,11 @@ mod.optionsArgs = {
     values = {
       EPAward = L["A member is awarded EP"],
       MassEPAward = L["Guild or Raid are awarded EP"],
-      Decay = L["EPGP decay"],
+      Decay = L["EPLedger decay"],
       StartRecurringAward = L["Recurring awards start"],
       StopRecurringAward = L["Recurring awards stop"],
       ResumeRecurringAward = L["Recurring awards resume"],
-      EPGPReset = L["EPGP reset"],
+      EPGPReset = L["EPLedger reset"],
       LootEpics = L["Announce epic loot from corpses"],
       CoinLootGood = L["Announce when someone in your raid wins something good with bonus roll"],
       CoinLootBad = L["Announce when someone in your raid derps a bonus roll"],
@@ -190,10 +190,10 @@ end
 function mod:SetEvent(i, e, v)
   if v then
     Debug("Enabling announce of: %s", e)
-    EPGP.RegisterCallback(self, e)
+    EPLedger.RegisterCallback(self, e)
   else
     Debug("Disabling announce of: %s", e)
-    EPGP.UnregisterCallback(self, e)
+    EPLedger.UnregisterCallback(self, e)
   end
   self.db.profile.events[e] = v
 end
@@ -202,11 +202,11 @@ function mod:OnEnable()
   for e, _ in pairs(mod.optionsArgs.events.values) do
     if self.db.profile.events[e] then
       Debug("Enabling announce of: %s (startup)", e)
-      EPGP.RegisterCallback(self, e)
+      EPLedger.RegisterCallback(self, e)
     end
   end
 end
 
 function mod:OnDisable()
-  EPGP.UnregisterAllCallbacks(self)
+  EPLedger.UnregisterAllCallbacks(self)
 end

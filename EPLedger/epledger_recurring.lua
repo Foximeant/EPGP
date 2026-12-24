@@ -1,21 +1,21 @@
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 local GS = LibStub("LibGuildStorage-1.2")
 local Debug = LibStub("LibDebug-1.0")
 local DLG = LibStub("LibDialog-1.0")
 
-local callbacks = EPGP.callbacks
+local callbacks = EPLedger.callbacks
 
-local frame = CreateFrame("Frame", "EPGP_RecurringAwardFrame")
+local frame = CreateFrame("Frame", "EPLedger_RecurringAwardFrame")
 local timeout = 0
 local function RecurringTicker(self, elapsed)
-  -- EPGP's db is available after GUILD_ROSTER_UPDATE. So we have a
+  -- EPLedger's db is available after GUILD_ROSTER_UPDATE. So we have a
   -- guard.
-  if not EPGP.db then return end
+  if not EPLedger.db then return end
 
-  local vars = EPGP.db.profile
+  local vars = EPLedger.db.profile
   local now = GetTime()
   if now > vars.next_award and GS:IsCurrentState() then
-    EPGP:IncMassEPBy(vars.next_award_reason, vars.next_award_amount)
+    EPLedger:IncMassEPBy(vars.next_award_reason, vars.next_award_amount)
     vars.next_award =
       vars.next_award + vars.recurring_ep_period_mins * 60
   end
@@ -31,8 +31,8 @@ end
 frame:SetScript("OnUpdate", RecurringTicker)
 frame:Hide()
 
-function EPGP:StartRecurringEP(reason, amount)
-  local vars = EPGP.db.profile
+function EPLedger:StartRecurringEP(reason, amount)
+  local vars = EPLedger.db.profile
   if vars.next_award then
     return false
   end
@@ -49,22 +49,22 @@ function EPGP:StartRecurringEP(reason, amount)
   return true
 end
 
-DLG:Register("EPGP_RECURRING_RESUME", {
+DLG:Register("EPLedger_RECURRING_RESUME", {
   buttons = {
     {
       text = _G.YES,
       on_click = function(self, data, reason)
         callbacks:Fire("ResumeRecurringAward",
-                       EPGP.db.profile.next_award_reason,
-                       EPGP.db.profile.next_award_amount,
-                       EPGP.db.profile.recurring_ep_period_mins)
+                       EPLedger.db.profile.next_award_reason,
+                       EPLedger.db.profile.next_award_amount,
+                       EPLedger.db.profile.recurring_ep_period_mins)
         frame:Show()
       end,
     },
     {
       text = _G.NO,
       on_click = function(self, data, reason)
-        EPGP:StopRecurringEP()
+        EPLedger:StopRecurringEP()
       end,
     },
   },
@@ -75,7 +75,7 @@ DLG:Register("EPGP_RECURRING_RESUME", {
   end,
   on_cancel = function(self, data, reason)
     if reason ~= "override" then
-      EPGP:StopRecurringEP()
+      EPLedger:StopRecurringEP()
     end
   end,
   on_hide = function(self, data)
@@ -85,8 +85,8 @@ DLG:Register("EPGP_RECURRING_RESUME", {
   show_while_dead = true,
 })
 
-function EPGP:ResumeRecurringEP()
-  local vars = EPGP.db.profile
+function EPLedger:ResumeRecurringEP()
+  local vars = EPLedger.db.profile
 
   local period_secs = vars.recurring_ep_period_mins * 60
   local timeout = vars.next_award + period_secs - GetTime()
@@ -96,12 +96,12 @@ function EPGP:ResumeRecurringEP()
   local text = L["Do you want to resume recurring award (%s) %d EP/%s?"]:format(
                  vars.next_award_reason,
                  vars.next_award_amount,
-                 EPGP:RecurringEPPeriodString())
-  DLG:Spawn("EPGP_RECURRING_RESUME", {text = text, timeout = timeout})
+                 EPLedger:RecurringEPPeriodString())
+  DLG:Spawn("EPLedger_RECURRING_RESUME", {text = text, timeout = timeout})
 end
 
-function EPGP:CanResumeRecurringEP()
-  local vars = EPGP.db.profile
+function EPLedger:CanResumeRecurringEP()
+  local vars = EPLedger.db.profile
   local now = GetTime()
   if not vars.next_award then return false end
 
@@ -114,37 +114,37 @@ function EPGP:CanResumeRecurringEP()
   return false
 end
 
-function EPGP:CancelRecurringEP()
-  DLG:Dismiss("EPGP_RECURRING_RESUME")
-  local vars = EPGP.db.profile
+function EPLedger:CancelRecurringEP()
+  DLG:Dismiss("EPLedger_RECURRING_RESUME")
+  local vars = EPLedger.db.profile
   vars.next_award_reason = nil
   vars.next_award_amount = nil
   vars.next_award = nil
   frame:Hide()
 end
 
-function EPGP:StopRecurringEP()
+function EPLedger:StopRecurringEP()
   self:CancelRecurringEP()
 
   callbacks:Fire("StopRecurringAward")
   return true
 end
 
-function EPGP:RunningRecurringEP()
-  local vars = EPGP.db.profile
+function EPLedger:RunningRecurringEP()
+  local vars = EPLedger.db.profile
   return not not vars.next_award
 end
 
-function EPGP:RecurringEPPeriodMinutes(val)
-  local vars = EPGP.db.profile
+function EPLedger:RecurringEPPeriodMinutes(val)
+  local vars = EPLedger.db.profile
   if val == nil then
     return vars.recurring_ep_period_mins
   end
   vars.recurring_ep_period_mins = val
 end
 
-function EPGP:RecurringEPPeriodString()
-  local vars = EPGP.db.profile
+function EPLedger:RecurringEPPeriodString()
+  local vars = EPLedger.db.profile
   local fmt, val = SecondsToTimeAbbrev(vars.recurring_ep_period_mins * 60)
   return fmt:format(val)
 end

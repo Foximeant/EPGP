@@ -12,9 +12,9 @@
 -- the log.
 --
 
-local mod = EPGP:NewModule("log", "AceComm-3.0", "AceEvent-3.0")
+local mod = EPLedger:NewModule("log", "AceComm-3.0", "AceEvent-3.0")
 
-local L = LibStub:GetLibrary("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub:GetLibrary("AceLocale-3.0"):GetLocale("EPLedger")
 local GS = LibStub("LibGuildStorage-1.2")
 local deformat = LibStub("LibDeformat-3.0")
 
@@ -51,14 +51,14 @@ local function AppendToLog(kind, event_type, name, reason, amount, mass, undo)
     end
     local entry = {GetTimestamp(), kind, name, reason, amount}
     table.insert(mod.db.profile.log, entry)
-    mod:SendCommMessage("EPGP", string.format(LOG_FORMAT, unpack(entry)),
+    mod:SendCommMessage("EPLedger", string.format(LOG_FORMAT, unpack(entry)),
                         "GUILD", nil, "BULK")
     callbacks:Fire("LogChanged", #mod.db.profile.log)
   end
 end
 
 function mod:LogSync(prefix, msg, distribution, sender)
-  if prefix == "EPGP" and sender ~= UnitName("player") then
+  if prefix == "EPLedger" and sender ~= UnitName("player") then
     local timestamp, kind, name, reason, amount = deformat(msg, LOG_FORMAT)
     -- Ignore old GP records from players who still run an older addon.
     if timestamp and kind == "EP" then
@@ -107,7 +107,7 @@ function mod:UndoLastAction()
   local timestamp, kind, name, reason, amount = unpack(record)
 
   if kind == "EP" then
-    EPGP:IncEPBy(name, L["Undo"].." "..reason, -amount, false, true)
+    EPLedger:IncEPBy(name, L["Undo"].." "..reason, -amount, false, true)
   else
     assert(false, "Unknown record in the log")
   end
@@ -131,7 +131,7 @@ function mod:RedoLastUndo()
   local timestamp, kind, name, reason, amount = unpack(record)
 
   if kind == "EP" then
-    EPGP:IncEPBy(name, L["Redo"].." "..reason, amount, false, true)
+    EPLedger:IncEPBy(name, L["Redo"].." "..reason, amount, false, true)
     table.insert(self.db.profile.log, record)
   else
     assert(false, "Unknown record in the log")
@@ -142,7 +142,7 @@ function mod:RedoLastUndo()
 end
 
 -- This is kept for historical reasons: see
--- http://code.google.com/p/epgp/issues/detail?id=350.
+-- http://code.google.com/p/epledger/issues/detail?id=350.
 function mod:Snapshot()
   local t = self.db.profile.snapshot
   if not t then
@@ -207,22 +207,22 @@ mod.dbDefaults = {
 }
 
 function mod:OnInitialize()
-  self.db = EPGP.db:RegisterNamespace("log", mod.dbDefaults)
+  self.db = EPLedger.db:RegisterNamespace("log", mod.dbDefaults)
 end
 
 function mod:OnEnable()
-  EPGP.RegisterCallback(mod, "EPAward", AppendToLog, "EP")
-  mod:RegisterComm("EPGP", "LogSync")
+  EPLedger.RegisterCallback(mod, "EPAward", AppendToLog, "EP")
+  mod:RegisterComm("EPLedger", "LogSync")
   self:RegisterEvent("PLAYER_ENTERING_WORLD")
 
   -- Upgrade the logs from older dbs
-  if EPGP.db.profile.log then
-    self.db.profile.log = EPGP.db.profile.log
-    EPGP.db.profile.log = nil
+  if EPLedger.db.profile.log then
+    self.db.profile.log = EPLedger.db.profile.log
+    EPLedger.db.profile.log = nil
   end
-  if EPGP.db.profile.redo then
-    self.db.profile.redo = EPGP.db.profile.redo
-    EPGP.db.profile.redo = nil
+  if EPLedger.db.profile.redo then
+    self.db.profile.redo = EPLedger.db.profile.redo
+    EPLedger.db.profile.redo = nil
   end
 
   -- Old saved GP and bank-item records refer to removed actions; drop them
@@ -231,10 +231,10 @@ function mod:OnEnable()
   self.db.profile.redo = KeepEPRecords(self.db.profile.redo)
 
   -- This is kept for historical reasons. See:
-  -- http://code.google.com/p/epgp/issues/detail?id=350.
-  EPGP.db.RegisterCallback(self, "OnDatabaseShutdown", "Snapshot")
+  -- http://code.google.com/p/epledger/issues/detail?id=350.
+  EPLedger.db.RegisterCallback(self, "OnDatabaseShutdown", "Snapshot")
 end
 
 function mod:PLAYER_ENTERING_WORLD()
-    EPGP:GetModule("log"):TrimToOneMonth()
+    EPLedger:GetModule("log"):TrimToOneMonth()
 end

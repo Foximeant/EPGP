@@ -1,10 +1,10 @@
-local mod = EPGP:NewModule("warnings", "AceHook-3.0")
+local mod = EPLedger:NewModule("warnings", "AceHook-3.0")
 local DLG = LibStub("LibDialog-1.0")
 
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 
-DLG:Register("EPGP_OFFICER_NOTE_WARNING", {
-  text = L["EPGP is using Officer Notes for data storage. Do you really want to edit the Officer Note by hand?"],
+DLG:Register("EPLedger_OFFICER_NOTE_WARNING", {
+  text = L["EPLedger is using Officer Notes for data storage. Do you really want to edit the Officer Note by hand?"],
   icon = [[Interface\DialogFrame\UI-Dialog-Icon-AlertNew]],
   buttons = {
     {
@@ -22,7 +22,7 @@ DLG:Register("EPGP_OFFICER_NOTE_WARNING", {
   show_while_dead = true,
 })
 
-DLG:Register("EPGP_MULTIPLE_MASTERS_WARNING", {
+DLG:Register("EPLedger_MULTIPLE_MASTERS_WARNING", {
   text = L["Make sure you are the only person changing EP. If you have multiple people changing EP at the same time, you *are* going to have data loss."],
   icon = [[Interface\DialogFrame\UI-Dialog-Icon-AlertNew]],
   buttons = {
@@ -42,12 +42,12 @@ mod.dbDefaults = {
 }
 
 function mod:OnInitialize()
-  self.db = EPGP.db:RegisterNamespace("warnings", mod.dbDefaults)
+  self.db = EPLedger.db:RegisterNamespace("warnings", mod.dbDefaults)
 end
 
 function mod:OnEnable()
   local function officer_note_warning()
-    DLG:Spawn("EPGP_OFFICER_NOTE_WARNING")
+    DLG:Spawn("EPLedger_OFFICER_NOTE_WARNING")
   end
 
   if GuildMemberOfficerNoteBackground and
@@ -64,14 +64,14 @@ function mod:OnEnable()
   -- We want to show this warning just once.
   local function multiple_masters_warning()
     if not UnitAffectingCombat("player") then
-      DLG:Spawn("EPGP_MULTIPLE_MASTERS_WARNING")
+      DLG:Spawn("EPLedger_MULTIPLE_MASTERS_WARNING")
     end
     for _, event in pairs(events_for_multiple_masters_warning) do
-      EPGP.UnregisterCallback(self, event)
+      EPLedger.UnregisterCallback(self, event)
     end
   end
 
   for _, event in pairs(events_for_multiple_masters_warning) do
-    EPGP.RegisterCallback(self, event, multiple_masters_warning)
+    EPLedger.RegisterCallback(self, event, multiple_masters_warning)
   end
 end

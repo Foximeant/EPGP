@@ -1,0 +1,11 @@
+<Bindings>
+  <Binding name="EPLedger" header="EPLedger">
+    if EPLedgerFrame and IsInGuild() then
+      if EPLedgerFrame:IsShown() then
+        HideUIPanel(EPLedgerFrame)
+      else
+        ShowUIPanel(EPLedgerFrame)
+      end
+    end
+  </Binding>
+</Bindings>

@@ -16,7 +16,7 @@
 -- IsCurrentState(): Return true if the state of the library is current.
 --
 -- Snapshot(table) -- DEPRECATED: Write out snapshot in the table
--- provided. table.guild_info will contain the epgp clause in guild
+-- provided. table.guild_info will contain the epledger clause in guild
 -- info and table.notes a table of {name, class, note}.
 --
 -- The library also fires the following messages, which you can
@@ -35,7 +35,7 @@
 -- changed.
 --
 -- SetOutsidersEnabled(isOutsidersEnabled): Allows developers to enable/
--- disable the outsiders patch, which allows raidleaders to store EPGP
+-- disable the outsiders patch, which allows raidleaders to store EPLedger
 -- data of non-guildies in a lvl 1 character which is in guild.
 
 local MAJOR_VERSION = "LibGuildStorage-1.2"
@@ -111,7 +111,7 @@ function lib:SetNote(name, note)
                       "note for %s! "..
                       "current=[%s] pending=[%s] new[%s]. "..
                       "Please report this bug along with the actions that "..
-                      "lead to this on http://epgp.googlecode.com",
+                      "lead to this on http://epledger.googlecode.com",
                     tostring(name),
                     tostring(e.note),
                     tostring(pending_note[name]),
@@ -143,10 +143,11 @@ function lib:IsCurrentState()
 end
 
 -- This is kept for historical reasons. See:
--- http://code.google.com/p/epgp/issues/detail?id=350.
+-- http://code.google.com/p/epledger/issues/detail?id=350.
 function lib:Snapshot(t)
   assert(type(t) == "table")
-  t.guild_info = guild_info:match("%-EPGP%-\n(.*)\n\%-EPGP%-")
+  t.guild_info = guild_info:match("%-EPLedger%-\n(.*)\n\%-EPLedger%-") or
+                 guild_info:match("%-EPGP%-\n(.*)\n\%-EPGP%-")
   t.roster_info = {}
   for name,info in pairs(cache) do
     table.insert(t.roster_info, {name, info.class, info.note})
@@ -327,8 +328,8 @@ local function Frame_OnUpdate(self, elapsed)
           cache[extName] = entry
         end
 
-        local ep_test = EPGP:DecodeNote(note)
-        if not ep_test then --current character does not contain epgp info in its note, map to the character who contains
+        local ep_test = EPLedger:DecodeNote(note)
+        if not ep_test then --current character does not contain epledger info in its note, map to the character who contains
           holder = note
         else
           holder = name
@@ -343,7 +344,7 @@ local function Frame_OnUpdate(self, elapsed)
           entry.rank = "Outsider("..name..")"
           -- instead of using '' when there's no "unitClass", using the "class" of the placeholderalt
           -- (don't know if this is needed with resetting "seen"-flag.  This was my first good try to avoid
-          -- a bug : \epgp\ui.lua line 1203: attempt to index local 'c' (a nil value) -- local c = RAID_CLASS_COLORS[EPGP:GetClass(row.name)])
+          -- a bug : \epledger\ui.lua line 1203: attempt to index local 'c' (a nil value) -- local c = RAID_CLASS_COLORS[EPLedger:GetClass(row.name)])
           entry.class = unitClass or class
           if initialized then
             callbacks:Fire("GuildNoteChanged", extName, holder)
@@ -430,20 +431,20 @@ end
 -- Disable updates when the guild roster is open.
 -- This is a temporary hack until we get a better location for data storage
 lib:RawHook("GuildFrame_LoadUI", function(...)
-  SetGuildRosterShowOffline(EPGP.db.profile.blizzard_show_offline)
+  SetGuildRosterShowOffline(EPLedger.db.profile.blizzard_show_offline)
   lib.hooks.GuildFrame_LoadUI(...)
   lib:RawHookScript(GuildRosterFrame, "OnShow", function(frame, ...)
     GUILDFRAMEVISIBLE = true
     if GuildRosterShowOfflineButton then
-      GuildRosterShowOfflineButton:SetChecked(EPGP.db.profile.blizzard_show_offline)
+      GuildRosterShowOfflineButton:SetChecked(EPLedger.db.profile.blizzard_show_offline)
       GuildRosterShowOfflineButton:Enable()
     end
-    SetGuildRosterShowOffline(EPGP.db.profile.blizzard_show_offline)
+    SetGuildRosterShowOffline(EPLedger.db.profile.blizzard_show_offline)
     lib.hooks[frame].OnShow(frame, ...)
   end)
   lib:RawHookScript(GuildRosterFrame, "OnHide", function(frame, ...)
     GUILDFRAMEVISIBLE = false
-    EPGP.db.profile.blizzard_show_offline = GetGuildRosterShowOffline()
+    EPLedger.db.profile.blizzard_show_offline = GetGuildRosterShowOffline()
     lib.hooks[frame].OnHide(frame, ...)
     SetGuildRosterShowOffline(true)
   end)

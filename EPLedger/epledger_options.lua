@@ -1,4 +1,4 @@
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 local Debug = LibStub("LibDebug-1.0")
 local DLG = LibStub("LibDialog-1.0")
 local LLN = LibStub("LibLootNotify-1.0")
@@ -15,9 +15,9 @@ local function ParseCustomReasons(text)
   return reasons
 end
 
-function EPGP:SetupOptions()
+function EPLedger:SetupOptions()
   local options = {
-    name = "EPGP",
+    name = "EPLedger",
     type = "group",
     childGroups = "tab",
     handler = self,
@@ -30,7 +30,7 @@ function EPGP:SetupOptions()
       hint = {
         order = 2,
         type = "description",
-        name = L["Hint: You can open these options by typing /epgp config"],
+        name = L["Hint: You can open these options by typing /epledger config"],
       },
       ep_reasons = {
         order = 3,
@@ -39,8 +39,8 @@ function EPGP:SetupOptions()
         width = "full",
         name = L["Custom EP reasons"],
         desc = L["One reason per line. They appear in the EP reason dropdown for awards and deductions; stored locally for this character."],
-        get = function() return table.concat(EPGP.db.profile.ep_reasons or {}, "\n") end,
-        set = function(_, value) EPGP.db.profile.ep_reasons = ParseCustomReasons(value) end,
+        get = function() return table.concat(EPLedger.db.profile.ep_reasons or {}, "\n") end,
+        set = function(_, value) EPLedger.db.profile.ep_reasons = ParseCustomReasons(value) end,
       },
       list_errors = {
         order = 1000,
@@ -49,7 +49,7 @@ function EPGP:SetupOptions()
         desc = L["Lists errors during officer note parsing to the default chat frame. Examples are members with an invalid officer note."],
         func = function()
                  outputFunc = function(s) DEFAULT_CHAT_FRAME:AddMessage(s) end
-                 EPGP:ReportErrors(outputFunc)
+                 EPLedger:ReportErrors(outputFunc)
                end,
       },
       reset = {
@@ -57,16 +57,16 @@ function EPGP:SetupOptions()
         type = "execute",
         name = L["Reset EP"],
         desc = L["Resets EP of all members of the guild. This will set all main toons' EP to 0. Use with care!"],
-        func = function() DLG:Spawn("EPGP_RESET_EPGP") end,
+        func = function() DLG:Spawn("EPLedger_RESET") end,
       },
     },
   }
 
   local registry = LibStub("AceConfigRegistry-3.0")
-  registry:RegisterOptionsTable("EPGP Options", options)
+  registry:RegisterOptionsTable("EPLedger Options", options)
 
   local dialog = LibStub("AceConfigDialog-3.0")
-  dialog:AddToBlizOptions("EPGP Options", "EPGP")
+  dialog:AddToBlizOptions("EPLedger Options", "EPLedger")
 
   -- Setup options for each module that defines them.
   for name, m in self:IterateModules() do
@@ -94,7 +94,7 @@ function EPGP:SetupOptions()
       }
     end
     if m.optionsName then
-      registry:RegisterOptionsTable("EPGP " .. name, {
+      registry:RegisterOptionsTable("EPLedger " .. name, {
                                       handler = m,
                                       order = 100,
                                       type = "group",
@@ -104,18 +104,18 @@ function EPGP:SetupOptions()
                                       get = "GetDBVar",
                                       set = "SetDBVar",
                                     })
-      dialog:AddToBlizOptions("EPGP " .. name, m.optionsName, "EPGP")
+      dialog:AddToBlizOptions("EPLedger " .. name, m.optionsName, "EPLedger")
     end
   end
 
-  EPGP:RegisterChatCommand("epgp", "ProcessCommand")
+  EPLedger:RegisterChatCommand("epledger", "ProcessCommand")
 end
 
-function EPGP:ProcessCommand(str)
+function EPLedger:ProcessCommand(str)
   str = str:gsub("%%t", UnitName("target") or "notarget")
   local command, nextpos = self:GetArgs(str, 1)
   if command == "config" then
-    InterfaceOptionsFrame_OpenToCategory("EPGP")
+    InterfaceOptionsFrame_OpenToCategory("EPLedger")
   elseif command == "debug" then
     Debug:Toggle()
   elseif command == "massep" then
@@ -131,8 +131,8 @@ function EPGP:ProcessCommand(str)
       self:IncEPBy(member, reason, amount)
     end
   elseif command == "decay" then
-    if EPGP:CanDecayEPGP() then
-      DLG:Spawn("EPGP_DECAY_EPGP", EPGP:GetDecayPercent())
+    if EPLedger:CanDecayEPGP() then
+      DLG:Spawn("EPLedger_DECAY", EPLedger:GetDecayPercent())
     end
   elseif command == "coins" or command == "coin" then
     local num, show_gold = self:GetArgs(str, 2, nextpos)
@@ -142,10 +142,10 @@ function EPGP:ProcessCommand(str)
       num = 10
     end
 
-    EPGP:PrintCoinLog(num, show_gold)
+    EPLedger:PrintCoinLog(num, show_gold)
   elseif command == "fakecoin" then
     local item = self:GetArgs(str, 1, nextpos)
-    EPGP:FakeCoinEvent(item)
+    EPLedger:FakeCoinEvent(item)
   elseif command == "help" then
     local help = {
       self.version,
@@ -153,25 +153,25 @@ function EPGP:ProcessCommand(str)
       "   debug - "..L["Open the debug window"],
       "   massep <reason> <amount> - "..L["Mass EP Award"],
       "   ep <name> <reason> <amount> - "..L["Award EP"],
-      "   decay - "..L["Decay of EP by %d%%"]:format(EPGP:GetDecayPercent()),
+      "   decay - "..L["Decay of EP by %d%%"]:format(EPLedger:GetDecayPercent()),
     }
-    EPGP:Print(table.concat(help, "\n"))
+    EPLedger:Print(table.concat(help, "\n"))
   else
-    EPGP:ToggleUI()
+    EPLedger:ToggleUI()
   end
 end
 
-function EPGP:FakeCoinEvent(item)
+function EPLedger:FakeCoinEvent(item)
   LLN.BonusMessageReceiver(nil, string.format("BONUS_LOOT_RESULT^%s^%s^%s", "item", item, 32),
 			   nil, UnitName("player"))
 end
 
-function EPGP:ToggleUI()
-  if EPGPFrame and IsInGuild() then
-    if EPGPFrame:IsShown() then
-      HideUIPanel(EPGPFrame)
+function EPLedger:ToggleUI()
+  if EPLedgerFrame and IsInGuild() then
+    if EPLedgerFrame:IsShown() then
+      HideUIPanel(EPLedgerFrame)
     else
-      ShowUIPanel(EPGPFrame)
+      ShowUIPanel(EPLedgerFrame)
     end
   end
 end

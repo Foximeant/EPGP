@@ -1,6 +1,6 @@
-local mod = EPGP:NewModule("ldb")
+local mod = EPLedger:NewModule("ldb")
 
-local L = LibStub:GetLibrary("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub:GetLibrary("AceLocale-3.0"):GetLocale("EPLedger")
 
 function mod:StopRecurringAward()
   self.ldb.text = L["Idle"]
@@ -17,30 +17,30 @@ function mod:OnEnable()
   if self.ldb then return end
 
   self.ldb = LDB:NewDataObject(
-    "epgp",
+    "epledger",
     {
       type = "data source",
       text = L["Idle"],
-      label = "EPGP",
+      label = "EPLedger",
       OnClick =
         function(self, button)
           if button == "LeftButton" then
-            EPGP:ToggleUI()
+            EPLedger:ToggleUI()
           else
-            InterfaceOptionsFrame_OpenToCategory("EPGP")
+            InterfaceOptionsFrame_OpenToCategory("EPLedger")
           end
         end,
       OnTooltipShow =
         function(tooltip)
-          tooltip:AddLine("EPGP")
+          tooltip:AddLine("EPLedger")
           tooltip:AddLine(" ")
-          tooltip:AddLine("Left-click to toggle the EPGP standings", 0, 1, 0)
-          tooltip:AddLine("Right-click to open the EPGP config", 0, 1, 0)
+          tooltip:AddLine("Left-click to toggle the EPLedger standings", 0, 1, 0)
+          tooltip:AddLine("Right-click to open the EPLedger config", 0, 1, 0)
           tooltip:AddLine(" ")
           local status = string.format(
             L["Decay=%s%% Extras=%s%%"],
-            "|cFFFFFFFF"..EPGP:GetDecayPercent().."|r",
-            "|cFFFFFFFF"..EPGP:GetExtrasPercent().."|r")
+            "|cFFFFFFFF"..EPLedger:GetDecayPercent().."|r",
+            "|cFFFFFFFF"..EPLedger:GetExtrasPercent().."|r")
           local lines = {strsplit(" ", status)}
           for _, line in pairs(lines) do
             tooltip:AddLine(line)
@@ -48,6 +48,6 @@ function mod:OnEnable()
         end,
     })
 
-  EPGP.RegisterCallback(mod, "StopRecurringAward")
-  EPGP.RegisterCallback(mod, "RecurringAwardUpdate")
+  EPLedger.RegisterCallback(mod, "StopRecurringAward")
+  EPLedger.RegisterCallback(mod, "RecurringAwardUpdate")
 end

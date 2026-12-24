@@ -70,21 +70,21 @@ function lib.BonusMessageReceiver(prefix, message, distribution, sender)
 
   local command, rewardType, rewardLink, numCoins = strsplit("^", message)
   if rewardType == "item" then
-    EPGP:LogBonusLootRoll(sender, numCoins, rewardLink)
+    EPLedger:LogBonusLootRoll(sender, numCoins, rewardLink)
     if announce then
-      EPGP.callbacks:Fire("CoinLootGood", sender, rewardLink, numCoins)
+      EPLedger.callbacks:Fire("CoinLootGood", sender, rewardLink, numCoins)
     end
   elseif rewardType == "money" then
-    EPGP:LogBonusLootRoll(sender, numCoins, nil)
+    EPLedger:LogBonusLootRoll(sender, numCoins, nil)
     if announce then
-      EPGP.callbacks:Fire("CoinLootBad", sender, numCoins)
+      EPLedger.callbacks:Fire("CoinLootBad", sender, numCoins)
     end
   end
 end
 
 local function HandleBonusLootResult(rewardType, rewardLink, rewardQuantity)
   local _, numCoins = GetCurrencyInfo(776) -- warforged seal, see http://www.wowhead.com/currencies
-  lib:SendCommMessage("EPGPBONUS", format("BONUS_LOOT_RESULT^%s^%s^%s", tostring(rewardType),
+  lib:SendCommMessage("EPLedgerBONUS", format("BONUS_LOOT_RESULT^%s^%s^%s", tostring(rewardType),
 					  tostring(rewardLink), tostring(numCoins - 1)), "RAID", nil, "ALERT")
 end
 
@@ -111,7 +111,7 @@ local function HandleLootWindow()
   end
   if #loot > 0 then
     Debug("loot count: %s", #loot)
-    EPGP.callbacks:Fire("LootEpics", loot)
+    EPLedger.callbacks:Fire("LootEpics", loot)
   end
 end
 
@@ -254,8 +254,8 @@ frame:RegisterEvent("CHAT_MSG_LOOT")
 frame:RegisterEvent("LOOT_SLOT_CLEARED")
 frame:RegisterEvent("LOOT_OPENED")
 frame:RegisterEvent("BONUS_ROLL_RESULT")
-lib:RegisterComm("EPGPBONUS", lib.BonusMessageReceiver)
-lib:RegisterComm("EPGPCORPSELOOT", CorpseLootReceiver)
+lib:RegisterComm("EPLedgerBONUS", lib.BonusMessageReceiver)
+lib:RegisterComm("EPLedgerCORPSELOOT", CorpseLootReceiver)
 frame:SetScript("OnEvent",
                 function(self, event, ...)
                   if event == "CHAT_MSG_LOOT" then

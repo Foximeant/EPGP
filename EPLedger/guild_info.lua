@@ -1,9 +1,9 @@
 local Debug = LibStub("LibDebug-1.0")
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 local AE = LibStub("AceEvent-3.0")
 
--- Parse options. Options are inside GuildInfo and are inside a -EPGP-
--- block. Possible options are:
+-- Parse options. Options are inside GuildInfo and are inside a -EPLedger-
+-- block (the legacy -EPGP- marker is accepted too). Possible options are:
 --
 -- @DECAY_P:<number>
 -- @EXTRAS_P:<number>
@@ -36,8 +36,8 @@ local global_config_defs = {
 }
 
 local function ParseGuildInfo(loc)
-  if not EPGP.db then
-    Debug("EPGP db not loaded")
+  if not EPLedger.db then
+    Debug("EPLedger db not loaded")
     return
   end
   local info = GetGuildInfoText()
@@ -53,7 +53,7 @@ local function ParseGuildInfo(loc)
   local new_config = {}
 
   for _,line in pairs(lines) do
-    if line == "-EPGP-" then
+    if line == "-EPLedger-" or line == "-EPGP-" then
       in_block = not in_block
     elseif in_block then
       for var, def in pairs(global_config_defs) do
@@ -71,11 +71,11 @@ local function ParseGuildInfo(loc)
     end
   end
   for var, def in pairs(global_config_defs) do
-    local old_value = EPGP.db.profile[var]
-    EPGP.db.profile[var] = new_config[var] or def.default
-    if old_value ~= EPGP.db.profile[var] then
-      Debug("%s changed from %s to %s", var, old_value or 0, EPGP.db.profile[var] or 0)
-      EPGP.callbacks:Fire(def.change_message, EPGP.db.profile[var])
+    local old_value = EPLedger.db.profile[var]
+    EPLedger.db.profile[var] = new_config[var] or def.default
+    if old_value ~= EPLedger.db.profile[var] then
+      Debug("%s changed from %s to %s", var, old_value or 0, EPLedger.db.profile[var] or 0)
+      EPLedger.callbacks:Fire(def.change_message, EPLedger.db.profile[var])
     end
   end
 end

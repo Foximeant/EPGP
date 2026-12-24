@@ -1,22 +1,22 @@
-local mod = EPGP:NewModule("boss", "AceEvent-3.0")
+local mod = EPLedger:NewModule("boss", "AceEvent-3.0")
 local Debug = LibStub("LibDebug-1.0")
-local L = LibStub("AceLocale-3.0"):GetLocale("EPGP")
+local L = LibStub("AceLocale-3.0"):GetLocale("EPLedger")
 local Coroutine = LibStub("LibCoroutine-1.0")
 local DLG = LibStub("LibDialog-1.0")
 
 local in_combat = false
 
 local function ShowPopup(event_name, boss_name)
-  while (in_combat or DLG:ActiveDialog("EPGP_BOSS_DEAD") or
-         DLG:ActiveDialog("EPGP_BOSS_ATTEMPT")) do
+  while (in_combat or DLG:ActiveDialog("EPLedger_BOSS_DEAD") or
+         DLG:ActiveDialog("EPLedger_BOSS_ATTEMPT")) do
     Coroutine:Sleep(0.1)
   end
 
   local dialog
   if event_name == "kill" or event_name == "BossKilled" then
-    DLG:Spawn("EPGP_BOSS_DEAD", boss_name)
+    DLG:Spawn("EPLedger_BOSS_DEAD", boss_name)
   elseif event_name == "wipe" and mod.db.profile.wipedetection then
-    DLG:Spawn("EPGP_BOSS_ATTEMPT", boss_name)
+    DLG:Spawn("EPLedger_BOSS_ATTEMPT", boss_name)
   end
 end
 
@@ -25,7 +25,7 @@ local function BossAttempt(event_name, boss_name)
   -- Temporary fix since we cannot unregister DBM callbacks
   if not mod:IsEnabled() then return end
 
-  if CanEditOfficerNote() and EPGP:IsRLorML() then
+  if CanEditOfficerNote() and EPLedger:IsRLorML() then
     Coroutine:RunAsync(ShowPopup, event_name, boss_name)
   end
 end
@@ -52,7 +52,7 @@ mod.dbDefaults = {
 }
 
 function mod:OnInitialize()
-  self.db = EPGP.db:RegisterNamespace("boss", mod.dbDefaults)
+  self.db = EPLedger.db:RegisterNamespace("boss", mod.dbDefaults)
 end
 
 mod.optionsName = L["Boss"]
@@ -91,15 +91,15 @@ function mod:OnEnable()
   self:RegisterEvent("PLAYER_REGEN_DISABLED")
   self:RegisterEvent("PLAYER_REGEN_ENABLED")
   if DBM then
-    EPGP:Print(L["Using %s for boss kill tracking"]:format("DBM"))
+    EPLedger:Print(L["Using %s for boss kill tracking"]:format("DBM"))
     DBM:RegisterCallback("kill", dbmCallback)
     DBM:RegisterCallback("wipe", dbmCallback)
   elseif BigWigsLoader then
-    EPGP:Print(L["Using %s for boss kill tracking"]:format("BigWigs"))
+    EPLedger:Print(L["Using %s for boss kill tracking"]:format("BigWigs"))
     BigWigsLoader.RegisterMessage(self, "BigWigs_OnBossWin", bwCallback)
     BigWigsLoader.RegisterMessage(self, "BigWigs_OnBossWipe", bwCallback)
   elseif DXE then
-    EPGP:Print(L["Using %s for boss kill tracking"]:format("DXE"))
+    EPLedger:Print(L["Using %s for boss kill tracking"]:format("DXE"))
     DXE.RegisterCallback(mod, "TriggerDefeat", dxeCallback)
   end
 end
